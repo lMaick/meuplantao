@@ -48,7 +48,7 @@ jobs:
           set -euo pipefail
           KS="$RUNNER_TEMP/upload.jks"
           trap 'rm -f "$KS"' EXIT
-          echo "$ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 -d > "$KS"
+          printf '%s' "$ANDROID_UPLOAD_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$KS"
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           mkdir -p out
           "$BT/zipalign" -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
