@@ -41,10 +41,10 @@ export const PRICING_V2_CATALOG_VERSION = "2026-v2";
 /**
  * Corte do preço novo (server-side é a autoridade; o cliente só espelha para exibir).
  * Contas com auth.users.created_at >= corte usam o catálogo v2; as anteriores seguem na v1.
- * PROVISÓRIO: NÃO FAZER MERGE antes de ajustar. Regra: corte = hora do merge + 1h (sempre
- * DEPOIS do deploy), para o erro só poder favorecer o cliente (viu 19,90 e fica em 12,90).
+ * Marcado na aprovação do Maick (28/11/2026): publicação + ~1h, sempre DEPOIS do deploy,
+ * para o erro só poder favorecer o cliente (viu 19,90 e fica em 12,90). 16:25 em America/Bahia.
  */
-export const PRICING_V2_CUTOFF_AT = "2026-11-17T03:00:00.000Z";
+export const PRICING_V2_CUTOFF_AT = "2026-11-28T19:25:00.000Z";
 export const SUPPORTED_CURRENCY = "BRL" as const;
 
 export const SUBSCRIPTION_PERIODS = [1, 3, 6, 12] as const;
