@@ -1,0 +1,14 @@
+# Saídas do build
+.gradle/
+build/
+app/build/
+*.apk
+*.aab
+*.idsig
+
+# Local do SDK na máquina de quem compila
+local.properties
+
+# Chave de upload: nunca no git (fica no Cofre e nos segredos do GitHub)
+*.jks
+*.keystore

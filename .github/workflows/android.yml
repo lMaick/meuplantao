@@ -1,0 +1,71 @@
+name: Android (TWA)
+
+# Compila o app Android (pasta android/, gerada pelo Bubblewrap).
+# Não envia nada à Play Store: só deixa os arquivos para baixar em "Artifacts".
+# Com a chave de upload nos segredos do repositório, sai assinado
+# (APK para instalar no celular de teste e AAB para a Play Console).
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HAS_UPLOAD_KEY: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 != '' }}
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Compilar (sem assinatura)
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease bundleRelease
+
+      - name: Assinar com a chave de upload
+        if: env.HAS_UPLOAD_KEY == 'true'
+        env:
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KS="$RUNNER_TEMP/upload.jks"
+          trap 'rm -f "$KS"' EXIT
+          printf '%s' "$ANDROID_UPLOAD_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$KS"
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          mkdir -p out
+          "$BT/zipalign" -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" sign --ks "$KS" --ks-key-alias upload \
+            --ks-pass env:ANDROID_UPLOAD_KEYSTORE_PASSWORD --key-pass env:ANDROID_UPLOAD_KEYSTORE_PASSWORD \
+            --out out/meuplantao.apk "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" verify --print-certs out/meuplantao.apk | grep -i 'SHA-256'
+          jarsigner -keystore "$KS" -storepass:env ANDROID_UPLOAD_KEYSTORE_PASSWORD \
+            -keypass:env ANDROID_UPLOAD_KEYSTORE_PASSWORD \
+            -signedjar out/meuplantao.aab app/build/outputs/bundle/release/app-release.aab upload
+          jarsigner -verify out/meuplantao.aab | tail -1
+
+      - name: Guardar APK e AAB assinados
+        if: env.HAS_UPLOAD_KEY == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: meuplantao-android
+          path: android/out/
+          retention-days: 14
+          if-no-files-found: error
