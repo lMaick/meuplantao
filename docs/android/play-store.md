@@ -25,7 +25,10 @@ O aplicativo Android do **MeuPlantão** utiliza **TWA (Trusted Web Activity)** g
 - **Application ID (pacote):** `pro.meuplantao.app` (imutável após a primeira publicação na loja).
 - **Assinatura de release:** **Play App Signing** gerenciado no Google Play Console.
 - **Chave de upload (upload keystore):** armazenada **exclusivamente fora do repositório**; caminho e credenciais residem apenas no Cofre seguro, nunca no Git, em variáveis expostas, PRs ou conversas.
-- **Estrutura do projeto Android (etapa seguinte):** diretório `android/` gerado pelo Bubblewrap e vínculo de domínio em `public/.well-known/assetlinks.json`.
+- **Estrutura do projeto Android:** diretório `android/` gerado pelo Bubblewrap (`@bubblewrap/core`, a partir de `https://meuplantao.pro/manifest.webmanifest`) e vínculo de domínio em `public/.well-known/assetlinks.json`. `minSdkVersion` 24 (exigido pela `androidbrowserhelper` 2.8).
+- **Build:** `.github/workflows/android.yml` compila APK e AAB no GitHub Actions (sem Android SDK no PC). Com os segredos `ANDROID_UPLOAD_KEYSTORE_BASE64` e `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, assina com a chave de upload (alias `upload`) e guarda `meuplantao.apk` (teste no celular) e `meuplantao.aab` (Play Console) em *Artifacts*. Nada é enviado à loja.
+- **Impressões digitais no `assetlinks.json`:** hoje só a da chave de upload (vale para o APK de teste). Quando o app existir na Play Console, acrescentar a da **chave de assinatura do app** (Play Console → Integridade do app → Assinatura do app), senão o app baixado da loja mostra a barra de endereço.
+- **Nova versão do app Android:** só quando mudar algo do lado Android (ícone, nome, cores, URL inicial). Aumentar `appVersionCode`/`appVersionName` em `android/twa-manifest.json` e em `android/app/build.gradle`.
 
 ---
 

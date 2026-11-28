@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "pro.meuplantao.app",
+      "sha256_cert_fingerprints": [
+        "64:F8:06:34:A5:70:DB:7A:29:A5:C2:43:5C:7E:13:9D:D5:27:CE:F1:BF:53:39:40:AC:20:53:FE:87:91:A2:CE"
+      ]
+    }
+  }
+]
