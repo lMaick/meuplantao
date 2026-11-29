@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isMachineToMachineRoute, isPublicContentRoute, isPublicSeoRoute, updateSession } from "@/lib/auth/session";
 import { getHstsValue, HSTS_HEADER, shouldSendHsts } from "@/lib/security/hsts";
+import { isTwaLaunch, TWA_HOME_PATH, TWA_QUERY_PARAM, TWA_QUERY_VALUE } from "@/lib/twa";
 
 function requestHost(request: NextRequest): string {
   return (
@@ -31,12 +32,23 @@ export async function middleware(request: NextRequest) {
   // lista exata separada da M2M e do SEO); visitantes anônimos chegam ao
   // handler sem criar client Supabase e sem `auth.getUser`. Login/cadastro/
   // recovery dependem de sessão e ficam fora deste fast-path.
-  const response =
-    isMachineToMachineRoute(request.nextUrl.pathname) ||
-    isPublicSeoRoute(request.nextUrl.pathname) ||
-    isPublicContentRoute(request.nextUrl.pathname)
-      ? NextResponse.next({ request })
-      : await updateSession(request);
+  // App Android (TWA): a URL inicial é `/?origem=twa`. Quem baixou o app vai
+  // direto ao painel, nunca à página de vendas; sem sessão, a checagem de
+  // `/dashboard` leva ao login mantendo `origem=twa` na URL.
+  let response: NextResponse;
+  if (request.nextUrl.pathname === "/" && isTwaLaunch(request.nextUrl.searchParams)) {
+    const twaHomeUrl = request.nextUrl.clone();
+    twaHomeUrl.pathname = TWA_HOME_PATH;
+    twaHomeUrl.search = `?${TWA_QUERY_PARAM}=${TWA_QUERY_VALUE}`;
+    response = NextResponse.redirect(twaHomeUrl);
+  } else {
+    response =
+      isMachineToMachineRoute(request.nextUrl.pathname) ||
+      isPublicSeoRoute(request.nextUrl.pathname) ||
+      isPublicContentRoute(request.nextUrl.pathname)
+        ? NextResponse.next({ request })
+        : await updateSession(request);
+  }
   // MAI-146: HSTS somente no host de produção via HTTPS. Localhost, preview
   // (*.vercel.app), staging e HTTP nunca recebem o header; o redirect
   // HTTP→HTTPS é papel da Vercel/edge. `next.config.ts` propositalmente NÃO
