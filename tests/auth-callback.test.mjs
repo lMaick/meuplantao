@@ -91,9 +91,7 @@ test("callback preserves safe next on provider cancellation", async () => {
 
 test("Preview OAuth flow keeps the Preview origin through session refresh and logout", async () => {
   const preview = "https://meuplantao-b534j60g3-lmaick.vercel.app";
-  for (const provider of ["google", "github"]) {
-    assert.equal(oauthProviderConfig(provider, preview, "/").options.redirectTo, `${preview}/auth/callback?next=%2F`);
-  }
+  assert.equal(oauthProviderConfig("google", preview, "/").options.redirectTo, `${preview}/auth/callback?next=%2F`);
 
   const events = [];
   globalThis.callbackClient = {

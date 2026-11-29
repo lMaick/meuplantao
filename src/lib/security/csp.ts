@@ -18,7 +18,7 @@
  * - Supabase: origem derivada de `NEXT_PUBLIC_SUPABASE_URL` (REST/Auth/Storage)
  *   + equivalente `wss:` (Realtime). Incluída em `connect-src` somente quando a
  *   variável está configurada e válida. Auth por senha e `getUser`/RPCs usam
- *   essa origem; OAuth (`signInWithOAuth` google/github) é navegação top-level
+ *   essa origem; OAuth (`signInWithOAuth` google) é navegação top-level
  *   (sem fetch adicional, fora do escopo de `connect-src`/`form-action`).
  * - Mercado Pago: o browser nunca chama a API diretamente (proxy same-origin
  *   `/api/mercadopago/*`, coberto por `connect-src 'self'`). O checkout usa
