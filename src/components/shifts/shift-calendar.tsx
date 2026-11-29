@@ -96,7 +96,9 @@ const holidayBadgeColors: Record<HolidayKind, string> = {
 function dayAriaLabel(day: Date, shiftCount: number, holiday?: Holiday): string {
   const shiftPart =
     shiftCount > 0 ? `, ${shiftCount} ${shiftCount === 1 ? "plantão" : "plantões"}` : "";
-  const holidayPart = holiday ? `, feriado: ${holiday.name}` : "";
+  const holidayPart = holiday
+    ? `, ${holiday.kind === "nacional" ? "feriado" : "ponto facultativo"}: ${holiday.name}`
+    : "";
   return `${day.getDate()} de ${months[day.getMonth()]}${shiftPart}${holidayPart}`;
 }
 
@@ -495,7 +497,6 @@ export function ShiftCalendar({
                   disabled={!day}
                   type="button"
                   onClick={() => date && setSelected(date)}
-                  aria-label={day ? dayAriaLabel(day, list.length, holiday) : undefined}
                   className={cn(
                     "min-h-24 min-w-0 border-b border-r border-border p-2 text-left align-top transition-colors touch-manipulation cursor-pointer hover:bg-muted/50",
                     isSelected && "bg-muted ring-2 ring-inset ring-primary",

@@ -78,3 +78,12 @@ test("rejeita ano inválido", () => {
   assert.throws(() => getHolidays(1500), RangeError);
   assert.throws(() => getHolidays(2026.5), RangeError);
 });
+
+test("calendário: leitor de tela diferencia feriado de ponto facultativo e mantém os plantões no computador", async () => {
+  const fs = await import("node:fs");
+  const calendar = fs.readFileSync("src/components/shifts/shift-calendar.tsx", "utf8");
+  assert.match(calendar, /holiday\.kind === "nacional" \? "feriado" : "ponto facultativo"/);
+  // A célula do computador não usa aria-label: o nome vem do conteúdo visível (dia, feriado e plantões).
+  const desktop = calendar.slice(calendar.indexOf("DESKTOP EXPANDED VIEW"), calendar.indexOf("Legenda de feriados"));
+  assert.doesNotMatch(desktop, /aria-label=\{day \? dayAriaLabel/);
+});
