@@ -227,6 +227,14 @@ describe("PWA Base + Modo TWA Play Store (Fase 1)", () => {
       const web = [];
       runBootstrapInVm({ pathname: "/", replaced: web });
       assert.deepEqual(web, [], "site no navegador continua mostrando a página de vendas");
+
+      // Navegação interna (logo, "Voltar ao início") não recarrega a página:
+      // a própria landing se esconde e leva ao painel quando está no app.
+      const landing = read("src/app/page.tsx");
+      const redirect = read("src/components/landing/twa-home-redirect.tsx");
+      assert.match(landing, /<TwaHomeRedirect \/>/);
+      assert.match(landing, /<div data-twa-hide="true"/);
+      assert.match(redirect, /if \(isTwa\) router\.replace\(TWA_HOME_PATH\)/);
     });
 
     test("app aberto em /?origem=twa vai ao painel ou, sem sessão, ao login (nunca à página de vendas)", async () => {

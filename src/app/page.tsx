@@ -8,6 +8,7 @@ import { FeaturesGrid } from "@/components/landing/features-grid";
 import { FaqSection } from "@/components/landing/faq-section";
 import { LandingFooter } from "@/components/landing/landing-footer";
 import { PricingSection } from "@/components/landing/pricing-section";
+import { TwaHomeRedirect } from "@/components/landing/twa-home-redirect";
 
 export const metadata: Metadata = {
   title: "MeuPlantão | Controle financeiro para profissionais de saúde",
@@ -24,7 +25,10 @@ export const metadata: Metadata = {
 
 export default function HomePage() {
   return (
-    <div className="flex min-h-screen flex-col bg-white text-slate-900">
+    // `data-twa-hide`: no app Android a página de vendas não chega a aparecer
+    // enquanto TwaHomeRedirect leva ao painel.
+    <div data-twa-hide="true" className="flex min-h-screen flex-col bg-white text-slate-900">
+      <TwaHomeRedirect />
       <LandingHeader />
       <main className="flex-1">
         <HeroSection />
