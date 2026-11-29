@@ -36,6 +36,8 @@ import { buildExtratoCsv, downloadExtratoCsv, extratoFilename, type ExtratoRow }
 import { FinanceFilters } from "@/components/finance/finance-filters";
 import { ALL_PERIODS, ALL_PLACES, matchesShift } from "@/lib/finance-filters";
 import { useFocusTrap } from "@/lib/accessibility/use-focus-trap";
+import { PageTour } from "@/components/tour/page-tour";
+import { TOURS } from "@/lib/tour/steps";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const formatDate = (value: string) =>
@@ -411,6 +413,7 @@ export default function PaymentsPage() {
             className="h-11 min-h-[44px] gap-2 font-medium"
             onClick={exportCsv}
             disabled={visible.length === 0}
+            data-tour="receber-exportar"
           >
             <Download className="size-4" />
             Exportar CSV
@@ -428,7 +431,7 @@ export default function PaymentsPage() {
       />
 
       {/* Metric Cards / Totalizers */}
-      <section className="grid gap-4" aria-labelledby="receivables-summary-title">
+      <section data-tour="receber-resumo" className="grid gap-4" aria-labelledby="receivables-summary-title">
         <div>
           <h2 id="receivables-summary-title" className="text-base font-semibold tracking-tight text-foreground">
             Resumo dos recebimentos
@@ -489,7 +492,7 @@ export default function PaymentsPage() {
       </section>
 
       {/* General Payment Registration Bar (Collapsible / Backward-Compatible) */}
-      <section className="rounded-2xl border border-border/80 bg-card p-5 shadow-xs">
+      <section data-tour="receber-rapido" className="rounded-2xl border border-border/80 bg-card p-5 shadow-xs">
         <h2 className="text-base font-semibold tracking-tight">Registrar pagamento rápido</h2>
         <form onSubmit={handleInlineSubmit} className="mt-4 grid gap-4 sm:grid-cols-[1fr_160px_170px_auto] sm:items-end">
           <label className="grid gap-1.5 text-sm font-medium">
@@ -563,7 +566,7 @@ export default function PaymentsPage() {
       </section>
 
       {/* Receivables List Section */}
-      <section className="space-y-5" aria-labelledby="receivables-title">
+      <section data-tour="receber-lista" className="space-y-5" aria-labelledby="receivables-title">
         {/* Section Header & Status Tabs */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -951,6 +954,8 @@ export default function PaymentsPage() {
           </div>
         </div>
       )}
+
+      <PageTour id="receber" steps={TOURS.receber} ready={!modalRow} />
     </main>
   );
 }

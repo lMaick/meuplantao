@@ -36,6 +36,9 @@ import { listContacts, type Contact } from "@/lib/contacts";
 import { isShiftFormDirty, type ShiftFormSnapshot } from "@/lib/shifts/form-dirty";
 import { useBackGuard } from "@/lib/shifts/use-back-guard";
 import { getHolidayMap, type Holiday, type HolidayKind } from "@/lib/holidays";
+import { buildRecentPresets, matchesPreset, type ShiftPreset } from "@/lib/shifts/recent-presets";
+import { PageTour } from "@/components/tour/page-tour";
+import { TOURS } from "@/lib/tour/steps";
 
 const months = [
   "Janeiro",
@@ -193,6 +196,11 @@ export function ShiftCalendar({
     );
   }, [cursor]);
 
+  const recentPresets = useMemo(
+    () => buildRecentPresets(shifts, new Set(places.map((p) => p.id))),
+    [shifts, places]
+  );
+
   const visible = shifts.filter((s) => filter === "todos" || s.status === filter);
   const selectedShifts = visible
     .filter((s) => s.data === selected)
@@ -337,9 +345,11 @@ export function ShiftCalendar({
             <p className="text-xs font-bold uppercase tracking-[.2em] text-primary">MeuPlantão</p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight">Agenda de plantões</h1>
           </div>
+          <span data-tour="agenda-novo" className="inline-flex rounded-md">
           <Button onClick={openNew} className="min-h-[44px]">
             <Plus className="size-4" /> Novo plantão
           </Button>
+          </span>
         </div>
       </header>
 
@@ -348,7 +358,7 @@ export function ShiftCalendar({
         {/* Month Calendar Section */}
         <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
           {/* Month Navigation */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div data-tour="agenda-mes" className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Button
                 variant="outline"
@@ -386,6 +396,7 @@ export function ShiftCalendar({
           </div>
 
           {/* MOBILE COMPACT VIEW (< 768px): 7-col grid with dot badges */}
+          <div data-tour="agenda-grade">
           <div className="mt-4 md:hidden">
             <div className="grid grid-cols-7 border-b border-border pb-2">
               {weekShort.map((day, idx) => (
@@ -473,8 +484,10 @@ export function ShiftCalendar({
               })}
             </div>
           </div>
+          </div>
 
           {/* DESKTOP EXPANDED VIEW (>= 768px): 7-col grid with text pills */}
+          <div data-tour="agenda-grade">
           <div className="hidden md:grid grid-cols-7 border-l border-t border-border mt-6">
             {week.map((day) => (
               <div
@@ -553,6 +566,7 @@ export function ShiftCalendar({
               );
             })}
           </div>
+          </div>
 
           {/* Legenda de feriados */}
           <div
@@ -571,6 +585,7 @@ export function ShiftCalendar({
         </section>
 
         {/* Day Agenda Aside */}
+        <div data-tour="agenda-dia" className="grid min-w-0">
         <aside className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-5">
           <div className="flex items-start justify-between gap-2">
             <div>
@@ -743,6 +758,7 @@ export function ShiftCalendar({
             <Plus className="size-4" /> Adicionar neste dia
           </Button>
         </aside>
+        </div>
       </div>
 
       {/* Modal Form */}
@@ -756,14 +772,24 @@ export function ShiftCalendar({
           onContactCreated={addContact}
           date={selected}
           draft={editing ? null : draft}
+          presets={recentPresets}
           retry={editing ? null : bulkRetry}
           close={closeForm}
           save={save}
           remove={remove}
         />
       )}
+
+      <PageTour id="agenda" steps={TOURS.agenda} ready={editing === false} />
     </main>
   );
+}
+
+const moneyWhole = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+const moneyCents = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+/** "R$ 1.200" ou "R$ 1.200,50" para caber no botão do atalho. */
+function formatMoneyShort(value: number): string {
+  return Number.isInteger(value) ? moneyWhole.format(value) : moneyCents.format(value);
 }
 
 function Form({
@@ -775,6 +801,7 @@ function Form({
   onContactCreated,
   date,
   draft,
+  presets,
   retry,
   close: discardAndClose,
   save,
@@ -788,6 +815,7 @@ function Form({
   onContactCreated: (contact: Contact) => void;
   date: string;
   draft: ShiftDraft | null;
+  presets: ShiftPreset[];
   retry: BulkRetry | null;
   close: () => void;
   save: (data: FormData, extraDates?: string[], pendingPlace?: Place | null) => Promise<void>;
@@ -883,6 +911,16 @@ function Form({
     const suggested = places.find((p) => p.id === nextPlaceId)?.valor_padrao;
     if (suggested !== null && suggested !== undefined) setValor(String(suggested));
   }
+
+  // Atalho de plantão recente: preenche local, horário e valor; mantém a data escolhida.
+  function applyPreset(preset: ShiftPreset) {
+    setPlaceId(preset.place_id);
+    setAddingPlace(false);
+    setHoraInicio(preset.hora_inicio);
+    setHoraFim(preset.hora_fim);
+    setValor(preset.valor_previsto === null ? "" : String(preset.valor_previsto));
+  }
+  const showPresets = isNewShift && !draft && !locked && presets.length > 0;
 
   function handlePlaceCreated(place: Place) {
     onPlaceCreated(place);
@@ -1023,6 +1061,40 @@ function Form({
                 Informe o local e o horário do plantão.
               </p>
             </div>
+          {showPresets && (
+            <div className="grid gap-1.5">
+              <p id="shift-presets-label" className="text-xs font-semibold text-muted-foreground">
+                Repetir um plantão recente
+              </p>
+              <div role="group" aria-labelledby="shift-presets-label" className="flex flex-wrap gap-2">
+                {presets.map((preset) => {
+                  const placeName = places.find((p) => p.id === preset.place_id)?.nome ?? "Local";
+                  const pressed = matchesPreset(preset, { placeId, horaInicio, horaFim, valor });
+                  const valueLabel =
+                    preset.valor_previsto === null ? "sem valor" : formatMoneyShort(preset.valor_previsto);
+                  return (
+                    <button
+                      key={preset.key}
+                      type="button"
+                      aria-pressed={pressed}
+                      onClick={() => applyPreset(preset)}
+                      className={cn(
+                        "inline-flex min-h-[44px] max-w-full cursor-pointer touch-manipulation items-center gap-1.5 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                        pressed
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-muted/40 text-foreground hover:border-primary/50 hover:bg-muted"
+                      )}
+                    >
+                      <span className="truncate">{placeName}</span>
+                      <span className={cn("shrink-0 font-medium", pressed ? "text-primary-foreground/90" : "text-muted-foreground")}>
+                        {preset.hora_inicio}–{preset.hora_fim} · {valueLabel}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <div className="grid gap-1.5 text-sm font-medium text-foreground">
             <label htmlFor="shift-place-select">Local</label>
             {places.length > 0 && (

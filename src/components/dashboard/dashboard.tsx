@@ -38,12 +38,17 @@ import {
 import { computeDashboardAlerts } from "@/lib/dashboard/alerts";
 import { DashboardAlerts } from "@/components/dashboard/dashboard-alerts";
 import { PendingConfirmation } from "@/components/dashboard/pending-confirmation";
+import { NextShiftCard } from "@/components/dashboard/next-shift-card";
+import { findNextShift } from "@/lib/dashboard/next-shift";
+import { DashboardGuide } from "@/components/tour/dashboard-guide";
 import { cn } from "cn";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const date = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short" });
 const bahiaDate = (value = new Date()) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia" }).format(value);
+const bahiaTime = (value = new Date()) =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: "America/Bahia", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(value);
 
 export function Dashboard() {
   const [shifts, setShifts] = useState<Shift[]>([]);
@@ -164,6 +169,12 @@ export function Dashboard() {
       shiftsById,
       placesById,
       contactsById,
+      next: findNextShift(
+        shifts.filter((shift) => matchesPlace(shift.place_id, placeId)),
+        today,
+        bahiaTime()
+      ),
+      today,
       upcoming: shifts
         .filter(
           (shift) =>
@@ -229,6 +240,14 @@ export function Dashboard() {
             Atualizar
           </Button>
         </header>
+
+        {data.next && (
+          <NextShiftCard
+            shift={data.next}
+            placeName={data.placesById.get(data.next.place_id) ?? "Local não informado"}
+            todayIso={data.today}
+          />
+        )}
 
         <nav className="flex flex-wrap gap-3">
           <Link
@@ -300,7 +319,7 @@ export function Dashboard() {
           onSaved={(saved) => void handleShiftSaved(saved)}
         />
 
-        <section className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <section data-tour="inicio-resumo" className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {kpis.map(([label, value, Icon]) => {
             const isOverdueKpi = label === "Em atraso" && Number(value) > 0;
             const isReceivedKpi = label.startsWith("Recebido");
@@ -336,7 +355,7 @@ export function Dashboard() {
         </section>
 
         <section className="grid min-w-0 gap-4 lg:grid-cols-2">
-          <Card className="p-4 shadow-xs sm:p-5">
+          <Card data-tour="inicio-pendentes" className="p-4 shadow-xs sm:p-5">
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="rounded-lg bg-primary/10 p-1.5 text-primary">
@@ -415,7 +434,7 @@ export function Dashboard() {
             )}
           </Card>
 
-          <Card className="p-4 shadow-xs sm:p-5">
+          <Card data-tour="inicio-proximos" className="p-4 shadow-xs sm:p-5">
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="rounded-lg bg-primary/10 p-1.5 text-primary">
@@ -495,6 +514,8 @@ export function Dashboard() {
             )}
           </Card>
         </section>
+
+        <DashboardGuide ready isNewUser={shifts.length === 0 && places.length === 0} />
     </div>
   );
 }
