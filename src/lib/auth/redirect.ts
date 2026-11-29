@@ -30,6 +30,6 @@ export function authCallbackUrl(origin: string, next: string): string {
   return url.toString();
 }
 
-export function oauthProviderConfig(provider: "google" | "github", origin: string, next: string) {
+export function oauthProviderConfig(provider: "google", origin: string, next: string) {
   return { provider, options: { redirectTo: authCallbackUrl(origin, next) } };
 }

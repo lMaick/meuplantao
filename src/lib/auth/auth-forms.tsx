@@ -22,7 +22,7 @@ export function AuthForm({ mode, next = "/dashboard", authOrigin }: { mode: Mode
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [oauthLoading, setOauthLoading] = useState<"google" | "github" | null>(null);
+  const [oauthLoading, setOauthLoading] = useState<"google" | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,20 +58,19 @@ export function AuthForm({ mode, next = "/dashboard", authOrigin }: { mode: Mode
     }
   }
 
-  async function handleOAuthSignIn(provider: "google" | "github") {
+  async function handleOAuthSignIn(provider: "google") {
     setError(null); setMessage(null); setOauthLoading(provider);
     try {
       const origin = getClientOrigin(authOrigin);
       const { error: oauthError } = await createClient().auth.signInWithOAuth(oauthProviderConfig(provider, origin, next));
       if (oauthError) setError("Não foi possível iniciar o acesso. Tente novamente.");
-    } catch { setError(`Não foi possível iniciar o acesso com ${provider === "google" ? "Google" : "GitHub"}. Tente novamente.`); }
+    } catch { setError("Não foi possível iniciar o acesso com Google. Tente novamente."); }
     finally { setOauthLoading(null); }
   }
 
   return (
     <div className="space-y-5" aria-busy={loading || oauthLoading !== null}>
       <Button type="button" variant="outline" className="h-11 w-full" disabled={loading || oauthLoading !== null} onClick={() => handleOAuthSignIn("google")}>{oauthLoading === "google" ? "Abrindo Google..." : "Continuar com Google"}</Button>
-      <Button type="button" variant="outline" className="h-11 w-full" disabled={loading || oauthLoading !== null} onClick={() => handleOAuthSignIn("github")}>{oauthLoading === "github" ? "Abrindo GitHub..." : "Continuar com GitHub"}</Button>
       <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />ou<span className="h-px flex-1 bg-border" /></div>
     <form onSubmit={handleSubmit} className="space-y-5">
       <div className="space-y-2">

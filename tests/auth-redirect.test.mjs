@@ -41,10 +41,8 @@ test("builds a same-origin callback and sanitizes next", () => {
   assert.throws(() => authCallbackUrl("https://user:pass@app.example", "/dashboard"));
 });
 
-test("Google and GitHub use the same safe OAuth callback contract", () => {
-  for (const provider of ["google", "github"]) {
-    const config = oauthProviderConfig(provider, "https://app.example", "/calendario");
-    assert.equal(config.provider, provider);
-    assert.equal(config.options.redirectTo, "https://app.example/auth/callback?next=%2Fcalendario");
-  }
+test("Google uses the safe OAuth callback contract", () => {
+  const config = oauthProviderConfig("google", "https://app.example", "/calendario");
+  assert.equal(config.provider, "google");
+  assert.equal(config.options.redirectTo, "https://app.example/auth/callback?next=%2Fcalendario");
 });
