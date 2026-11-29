@@ -18,6 +18,7 @@ export function FinanceFilters({ period, placeId, places, onPeriodChange, onPlac
   const showingAll = period === ALL_PERIODS;
   return (
     <section
+      data-tour="filtros"
       aria-label="Filtros de período e local"
       className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs text-card-foreground"
     >

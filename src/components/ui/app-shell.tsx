@@ -33,7 +33,7 @@ import { useIsTwa } from "@/lib/twa/use-is-twa";
 const primary = [
   { href: "/dashboard", label: "Início", short: "Início", icon: House },
   { href: "/calendario", label: "Agenda", short: "Agenda", icon: CalendarDays },
-  { href: "/pagamentos", label: "A Receber", short: "Receber", icon: CircleDollarSign },
+  { href: "/pagamentos", label: "A Receber", short: "Receber", icon: CircleDollarSign, tour: "nav-receber" },
   { href: "/historico", label: "Histórico", short: "Histórico", icon: Clock3 },
 ];
 
@@ -195,16 +195,18 @@ function AppShellInner({ children }: { children: ReactNode }) {
           <Link
             href="/calendario?novo=1"
             onClick={handleNewShift}
+            data-tour="nav-novo"
             aria-label={blocked ? (isTwa ? "Novo plantão (modo leitura)" : "Novo plantão (assinatura necessária)") : "Cadastrar novo plantão"}
             className="mb-3 flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-3 text-sm font-semibold text-white shadow-md shadow-emerald-700/20 transition-all hover:from-emerald-500 hover:to-teal-500 hover:shadow-lg focus-visible:outline-ring active:scale-[0.98]"
           >
             <Plus className="size-4 stroke-[2.5]" />
             Novo plantão
           </Link>
-          {primary.map(({ href, label, icon: Icon }) => (
+          {primary.map(({ href, label, icon: Icon, tour }) => (
             <Link
               key={href}
               href={href}
+              data-tour={tour}
               aria-current={active(href) ? "page" : undefined}
               className={cn(
                 "flex min-h-[44px] shrink-0 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all",
@@ -217,6 +219,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
               {label}
             </Link>
           ))}
+          <div data-tour="nav-menu" className="flex shrink-0 flex-col gap-1.5">
           <p className="mb-1 mt-5 shrink-0 px-3.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Gerenciamento
           </p>
@@ -236,6 +239,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
               {label}
             </Link>
           ))}
+          </div>
           <div className="mt-auto shrink-0 flex items-center gap-2 border-t border-border/80 pt-4 pb-2">
             <div className="flex-1 [&_button]:w-full">
               <LogoutButton />
@@ -260,6 +264,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
           size="icon"
           variant="ghost"
           aria-label="Abrir menu de opções"
+          data-tour="nav-menu"
           className="size-11 min-h-[44px] min-w-[44px] rounded-xl text-foreground hover:bg-muted active:bg-muted/80"
           onClick={() => setDrawerOpen(true)}
         >
@@ -343,12 +348,13 @@ function AppShellInner({ children }: { children: ReactNode }) {
         className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(4.25rem+env(safe-area-inset-bottom,0px))] grid-cols-5 border-t border-border/80 bg-background/95 px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_-1px_3px_rgba(0,0,0,0.05)] backdrop-blur-md lg:hidden"
         aria-label="Navegação móvel"
       >
-        {primary.map(({ href, short, icon: Icon }) => {
+        {primary.map(({ href, short, icon: Icon, tour }) => {
           const isActive = active(href);
           return (
             <Link
               key={href}
               href={href}
+              data-tour={tour}
               aria-current={isActive ? "page" : undefined}
               className={cn(
                 "group flex h-full min-h-[44px] w-full flex-col items-center justify-center select-none py-1 px-0.5 text-center touch-manipulation transition-colors",
@@ -381,6 +387,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
         <Link
           href="/calendario?novo=1"
           onClick={handleNewShift}
+          data-tour="nav-novo"
           aria-label={blocked ? (isTwa ? "Novo plantão (modo leitura)" : "Novo plantão (assinatura necessária)") : "Cadastrar novo plantão"}
           className="group flex h-full min-h-[44px] w-full flex-col items-center justify-center select-none py-1 px-0.5 text-center touch-manipulation transition-colors"
         >

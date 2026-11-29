@@ -1,0 +1,34 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { Lightbulb } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { browserStorage, markTourDone, resetAllTours, WELCOME_ID } from "@/lib/tour/storage";
+
+/** Configurações → "Rever as dicas": apaga as marcas e volta para o Início com o guia aberto. */
+export function RestartToursButton() {
+  const router = useRouter();
+
+  function restart() {
+    const storage = browserStorage();
+    resetAllTours(storage);
+    // As boas-vindas são para conta nova; ao rever, abre direto nas dicas.
+    markTourDone(storage, WELCOME_ID);
+    router.push("/dashboard");
+  }
+
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <p className="text-sm font-semibold text-foreground">Dicas de uso</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          Mostra de novo, em cada tela, para que serve cada parte do app.
+        </p>
+      </div>
+      <Button type="button" variant="outline" className="min-h-[44px] shrink-0" onClick={restart}>
+        <Lightbulb className="size-4" />
+        Rever as dicas
+      </Button>
+    </div>
+  );
+}

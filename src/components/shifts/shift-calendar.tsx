@@ -35,6 +35,8 @@ import { InlineContactForm } from "@/components/shifts/inline-contact-form";
 import { listContacts, type Contact } from "@/lib/contacts";
 import { isShiftFormDirty, type ShiftFormSnapshot } from "@/lib/shifts/form-dirty";
 import { useBackGuard } from "@/lib/shifts/use-back-guard";
+import { PageTour } from "@/components/tour/page-tour";
+import { TOURS } from "@/lib/tour/steps";
 
 const months = [
   "Janeiro",
@@ -300,9 +302,11 @@ export function ShiftCalendar({
             <p className="text-xs font-bold uppercase tracking-[.2em] text-primary">MeuPlantão</p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight">Agenda de plantões</h1>
           </div>
+          <span data-tour="agenda-novo" className="inline-flex rounded-md">
           <Button onClick={openNew} className="min-h-[44px]">
             <Plus className="size-4" /> Novo plantão
           </Button>
+          </span>
         </div>
       </header>
 
@@ -311,7 +315,7 @@ export function ShiftCalendar({
         {/* Month Calendar Section */}
         <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
           {/* Month Navigation */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div data-tour="agenda-mes" className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Button
                 variant="outline"
@@ -349,6 +353,7 @@ export function ShiftCalendar({
           </div>
 
           {/* MOBILE COMPACT VIEW (< 768px): 7-col grid with dot badges */}
+          <div data-tour="agenda-grade">
           <div className="mt-4 md:hidden">
             <div className="grid grid-cols-7 border-b border-border pb-2">
               {weekShort.map((day, idx) => (
@@ -429,8 +434,10 @@ export function ShiftCalendar({
               })}
             </div>
           </div>
+          </div>
 
           {/* DESKTOP EXPANDED VIEW (>= 768px): 7-col grid with text pills */}
+          <div data-tour="agenda-grade">
           <div className="hidden md:grid grid-cols-7 border-l border-t border-border mt-6">
             {week.map((day) => (
               <div
@@ -496,9 +503,11 @@ export function ShiftCalendar({
               );
             })}
           </div>
+          </div>
         </section>
 
         {/* Day Agenda Aside */}
+        <div data-tour="agenda-dia" className="grid min-w-0">
         <aside className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-5">
           <div className="flex items-start justify-between gap-2">
             <div>
@@ -656,6 +665,7 @@ export function ShiftCalendar({
             <Plus className="size-4" /> Adicionar neste dia
           </Button>
         </aside>
+        </div>
       </div>
 
       {/* Modal Form */}
@@ -675,6 +685,8 @@ export function ShiftCalendar({
           remove={remove}
         />
       )}
+
+      <PageTour id="agenda" steps={TOURS.agenda} ready={editing === false} />
     </main>
   );
 }
