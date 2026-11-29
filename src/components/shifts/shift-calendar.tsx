@@ -35,6 +35,7 @@ import { InlineContactForm } from "@/components/shifts/inline-contact-form";
 import { listContacts, type Contact } from "@/lib/contacts";
 import { isShiftFormDirty, type ShiftFormSnapshot } from "@/lib/shifts/form-dirty";
 import { useBackGuard } from "@/lib/shifts/use-back-guard";
+import { getHolidayMap, type Holiday, type HolidayKind } from "@/lib/holidays";
 import { buildRecentPresets, matchesPreset, type ShiftPreset } from "@/lib/shifts/recent-presets";
 import { PageTour } from "@/components/tour/page-tour";
 import { TOURS } from "@/lib/tour/steps";
@@ -84,6 +85,33 @@ const iso = (d: Date) => {
   const day = String(d.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 };
+
+const holidayTextColors: Record<HolidayKind, string> = {
+  nacional: "text-red-700 dark:text-red-300",
+  facultativo: "text-amber-800 dark:text-amber-300",
+};
+
+const holidayBadgeColors: Record<HolidayKind, string> = {
+  nacional: "border-red-500/25 bg-red-500/15 text-red-700 dark:text-red-300",
+  facultativo: "border-amber-500/25 bg-amber-500/15 text-amber-800 dark:text-amber-300",
+};
+
+function dayAriaLabel(day: Date, shiftCount: number, holiday?: Holiday): string {
+  const shiftPart =
+    shiftCount > 0 ? `, ${shiftCount} ${shiftCount === 1 ? "plantão" : "plantões"}` : "";
+  const holidayPart = holiday
+    ? `, ${holiday.kind === "nacional" ? "feriado" : "ponto facultativo"}: ${holiday.name}`
+    : "";
+  return `${day.getDate()} de ${months[day.getMonth()]}${shiftPart}${holidayPart}`;
+}
+
+function HolidayMarker({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 8 8" aria-hidden="true" className={cn("size-2 shrink-0", className)}>
+      <polygon points="0,0 8,0 8,8" fill="currentColor" />
+    </svg>
+  );
+}
 
 export function ShiftCalendar({
   initialShifts,
@@ -177,6 +205,15 @@ export function ShiftCalendar({
   const selectedShifts = visible
     .filter((s) => s.data === selected)
     .sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio));
+
+  const cursorYear = cursor.getFullYear();
+  const selectedYear = Number(selected.slice(0, 4));
+  const holidayMap = useMemo(() => getHolidayMap(cursorYear), [cursorYear]);
+  const selectedHolidayMap = useMemo(() => {
+    if (!Number.isInteger(selectedYear) || selectedYear < 1583) return undefined;
+    return selectedYear === cursorYear ? holidayMap : getHolidayMap(selectedYear);
+  }, [cursorYear, holidayMap, selectedYear]);
+  const selectedHoliday = selectedHolidayMap?.get(selected);
 
   function addPlace(place: Place) {
     setPlaces((list) => (list.some((p) => p.id === place.id) ? list : [...list, place].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))));
@@ -385,6 +422,7 @@ export function ShiftCalendar({
                 }
                 const date = iso(day);
                 const dayShifts = visible.filter((s) => s.data === date);
+                const holiday = holidayMap.get(date);
                 const isSelected = date === selected;
                 const isToday = date === iso(today);
 
@@ -393,9 +431,7 @@ export function ShiftCalendar({
                     key={date}
                     type="button"
                     onClick={() => setSelected(date)}
-                    aria-label={`${day.getDate()} de ${months[day.getMonth()]}${
-                      dayShifts.length > 0 ? `, ${dayShifts.length} ${dayShifts.length === 1 ? "plantão" : "plantões"}` : ""
-                    }`}
+                    aria-label={dayAriaLabel(day, dayShifts.length, holiday)}
                     aria-pressed={isSelected}
                     className={cn(
                       "h-11 min-h-[44px] w-full rounded-xl flex flex-col items-center justify-center p-1 relative transition-all touch-manipulation cursor-pointer",
@@ -406,6 +442,14 @@ export function ShiftCalendar({
                         : "hover:bg-muted text-foreground"
                     )}
                   >
+                    {holiday && (
+                      <HolidayMarker
+                        className={cn(
+                          "pointer-events-none absolute top-1 right-1.5",
+                          isSelected ? "text-primary-foreground" : holidayTextColors[holiday.kind]
+                        )}
+                      />
+                    )}
                     <span className="text-sm leading-none">{day.getDate()}</span>
                     {/* Shift Dot Badges */}
                     <div className="flex items-center gap-0.5 mt-1 h-1.5 justify-center">
@@ -456,6 +500,7 @@ export function ShiftCalendar({
             {days.map((day, i) => {
               const date = day && iso(day);
               const list = date ? visible.filter((s) => s.data === date) : [];
+              const holiday = date ? holidayMap.get(date) : undefined;
               const isSelected = date === selected;
               const isToday = date === iso(today);
 
@@ -466,7 +511,7 @@ export function ShiftCalendar({
                   type="button"
                   onClick={() => date && setSelected(date)}
                   className={cn(
-                    "min-h-24 border-b border-r border-border p-2 text-left align-top transition-colors touch-manipulation cursor-pointer hover:bg-muted/50",
+                    "min-h-24 min-w-0 border-b border-r border-border p-2 text-left align-top transition-colors touch-manipulation cursor-pointer hover:bg-muted/50",
                     isSelected && "bg-muted ring-2 ring-inset ring-primary",
                     !day && "cursor-default bg-muted/10 pointer-events-none"
                   )}
@@ -485,6 +530,18 @@ export function ShiftCalendar({
                       >
                         {day.getDate()}
                       </span>
+                      {holiday && (
+                        <div
+                          title={holiday.name}
+                          className={cn(
+                            "mt-1 flex w-full min-w-0 items-center gap-1 text-[11px] font-medium leading-tight",
+                            holidayTextColors[holiday.kind]
+                          )}
+                        >
+                          <HolidayMarker className="size-1.5" />
+                          <span className="truncate">{holiday.name}</span>
+                        </div>
+                      )}
                       <div className="mt-1 space-y-1">
                         {list.slice(0, 2).map((s) => (
                           <div
@@ -510,6 +567,21 @@ export function ShiftCalendar({
             })}
           </div>
           </div>
+
+          {/* Legenda de feriados */}
+          <div
+            aria-label="Legenda de feriados"
+            className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border/60 pt-3 text-xs text-foreground"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <HolidayMarker className={holidayTextColors.nacional} />
+              <span>Feriado nacional</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <HolidayMarker className={holidayTextColors.facultativo} />
+              <span>Ponto facultativo</span>
+            </span>
+          </div>
         </section>
 
         {/* Day Agenda Aside */}
@@ -532,6 +604,21 @@ export function ShiftCalendar({
               <CalendarDays className="size-5 shrink-0" />
             </div>
           </div>
+
+          {selectedHoliday && (
+            <div
+              className={cn(
+                "inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-semibold leading-snug",
+                holidayBadgeColors[selectedHoliday.kind]
+              )}
+            >
+              <HolidayMarker className="size-2 shrink-0" />
+              <span>
+                {selectedHoliday.kind === "nacional" ? "Feriado nacional" : "Ponto facultativo"}:{" "}
+                {selectedHoliday.name}
+              </span>
+            </div>
+          )}
 
           {/* Filter Pills (44px min touch target) */}
           <div className="flex gap-1 rounded-xl bg-muted/60 p-1 border border-border/50">
