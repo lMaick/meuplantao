@@ -38,12 +38,16 @@ import {
 import { computeDashboardAlerts } from "@/lib/dashboard/alerts";
 import { DashboardAlerts } from "@/components/dashboard/dashboard-alerts";
 import { PendingConfirmation } from "@/components/dashboard/pending-confirmation";
+import { NextShiftCard } from "@/components/dashboard/next-shift-card";
+import { findNextShift } from "@/lib/dashboard/next-shift";
 import { cn } from "cn";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const date = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short" });
 const bahiaDate = (value = new Date()) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia" }).format(value);
+const bahiaTime = (value = new Date()) =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: "America/Bahia", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(value);
 
 export function Dashboard() {
   const [shifts, setShifts] = useState<Shift[]>([]);
@@ -164,6 +168,12 @@ export function Dashboard() {
       shiftsById,
       placesById,
       contactsById,
+      next: findNextShift(
+        shifts.filter((shift) => matchesPlace(shift.place_id, placeId)),
+        today,
+        bahiaTime()
+      ),
+      today,
       upcoming: shifts
         .filter(
           (shift) =>
@@ -229,6 +239,14 @@ export function Dashboard() {
             Atualizar
           </Button>
         </header>
+
+        {data.next && (
+          <NextShiftCard
+            shift={data.next}
+            placeName={data.placesById.get(data.next.place_id) ?? "Local não informado"}
+            todayIso={data.today}
+          />
+        )}
 
         <nav className="flex flex-wrap gap-3">
           <Link
