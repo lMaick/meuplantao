@@ -3,6 +3,7 @@ import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmailAlertsToggle } from "@/components/notifications/email-alerts-toggle";
 import { SubscriptionCard } from "@/components/subscription";
+import { RestartToursButton } from "@/components/tour/restart-tours-button";
 
 interface SettingsPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -39,6 +40,13 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         </p>
         <div className="mt-5 border-t border-border/80 pt-5">
           <ThemeToggle />
+        </div>
+      </Card>
+
+      <Card className="p-5 sm:p-6">
+        <h2 className="text-lg font-bold tracking-tight text-foreground">Ajuda</h2>
+        <div className="mt-5 border-t border-border/80 pt-5">
+          <RestartToursButton />
         </div>
       </Card>
     </div>
