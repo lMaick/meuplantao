@@ -158,11 +158,11 @@ describe("PWA Base + Modo TWA Play Store (Fase 1)", () => {
       };
     }
 
-    function runBootstrapInVm({ search = "", referrer = "", cookie = "", session = createSessionStorage() }) {
+    function runBootstrapInVm({ search = "", referrer = "", cookie = "", session = createSessionStorage(), pathname, replaced = [] }) {
       const dataset = {};
       const doc = { cookie, referrer, documentElement: { dataset } };
       const win = {
-        location: { search, protocol: "https:" },
+        location: { search, pathname, protocol: "https:", replace: (url) => replaced.push(url) },
         get sessionStorage() {
           if (session === "blocked") throw new Error("SecurityError");
           return session;
@@ -214,6 +214,54 @@ describe("PWA Base + Modo TWA Play Store (Fase 1)", () => {
       assert.equal(next.twa, "true");
     });
 
+    test("no app, voltar a / leva ao painel; no site comum a página de vendas fica", () => {
+      const session = createSessionStorage({ [TWA_SESSION_KEY]: "twa" });
+      const inApp = [];
+      runBootstrapInVm({ pathname: "/", session, replaced: inApp });
+      assert.deepEqual(inApp, ["/dashboard"]);
+
+      const otherPage = [];
+      runBootstrapInVm({ pathname: "/privacidade", session, replaced: otherPage });
+      assert.deepEqual(otherPage, []);
+
+      const web = [];
+      runBootstrapInVm({ pathname: "/", replaced: web });
+      assert.deepEqual(web, [], "site no navegador continua mostrando a página de vendas");
+
+      // Navegação interna (logo, "Voltar ao início") não recarrega a página:
+      // a própria landing se esconde e leva ao painel quando está no app.
+      const landing = read("src/app/page.tsx");
+      const redirect = read("src/components/landing/twa-home-redirect.tsx");
+      assert.match(landing, /<TwaHomeRedirect \/>/);
+      assert.match(landing, /<div data-twa-hide="true"/);
+      assert.match(redirect, /if \(isTwa\) router\.replace\(TWA_HOME_PATH\)/);
+    });
+
+    test("app aberto em /?origem=twa vai ao painel ou, sem sessão, ao login (nunca à página de vendas)", async () => {
+      globalThis.__twaTestMockUser = null;
+      const launch = await middleware(new NextRequest("http://localhost/?origem=twa"));
+      assert.equal(launch.status, 307);
+      const dashboardUrl = new URL(launch.headers.get("location"));
+      assert.equal(dashboardUrl.pathname, "/dashboard");
+      assert.equal(dashboardUrl.searchParams.get("origem"), "twa");
+
+      const anon = await middleware(new NextRequest(dashboardUrl));
+      const loginUrl = new URL(anon.headers.get("location"));
+      assert.equal(loginUrl.pathname, "/login");
+      assert.equal(loginUrl.searchParams.get("origem"), "twa", "login segue marcado como app");
+      assert.equal(loginUrl.searchParams.get("next"), "/dashboard?origem=twa");
+
+      globalThis.__twaTestMockUser = { id: "user-1" };
+      const logged = await middleware(new NextRequest(dashboardUrl));
+      assert.equal(logged.status, 200);
+      assert.equal(logged.headers.get("location"), null);
+      globalThis.__twaTestMockUser = null;
+
+      const site = await middleware(new NextRequest("http://localhost/"));
+      assert.equal(site.status, 200, "site comum continua na página de vendas");
+      assert.equal(site.headers.get("location"), null);
+    });
+
     test("regressão: usar o app não esconde preço no Chrome do mesmo aparelho", () => {
       // A TWA e o Chrome dividem cookies; sessionStorage é de cada aba.
       const app = runBootstrapInVm({ search: "?origem=twa" });
@@ -239,7 +287,7 @@ describe("PWA Base + Modo TWA Play Store (Fase 1)", () => {
     test("servidor e cliente não usam cookie nem localStorage para marcar a TWA", async () => {
       globalThis.__twaTestMockUser = null;
       const res = await middleware(new NextRequest("http://localhost/?origem=twa"));
-      assert.equal(res.status, 200);
+      assert.equal(res.status, 307);
       assert.ok(!(res.headers.get("set-cookie") ?? "").includes("mp_origem"));
       for (const file of ["src/middleware.ts", "src/lib/twa/index.ts", "src/lib/twa/use-is-twa.ts"]) {
         assert.doesNotMatch(read(file), /document\.cookie|localStorage\.|cookies\.set\(/, file);

@@ -9,6 +9,13 @@ export const WEB_QUERY_VALUE = "web";
 export const TWA_SESSION_KEY = "mp_origem";
 export const ANDROID_PACKAGE_NAME = "pro.meuplantao.app";
 export const TWA_ANDROID_REFERRER_ORIGIN = `android-app://${ANDROID_PACKAGE_NAME}`;
+/** Tela inicial do app Android: o painel (sem sessão, o middleware leva ao login). */
+export const TWA_HOME_PATH = "/dashboard";
+
+/** `?origem=twa` na URL: abertura pelo app Android. */
+export function isTwaLaunch(searchParams: URLSearchParams): boolean {
+  return (searchParams.get(TWA_QUERY_PARAM) ?? "").trim().toLowerCase() === TWA_QUERY_VALUE;
+}
 
 /** Lê a marca da aba; `false` se o armazenamento estiver bloqueado. */
 export function hasTwaSessionMark(): boolean {
@@ -45,6 +52,9 @@ export function buildTwaBootstrapScript(): string {
     if (!isTwa) return;
     root.dataset.twa = "true";
     try { window.sessionStorage.setItem("${TWA_SESSION_KEY}", "${TWA_QUERY_VALUE}"); } catch {}
+    // No app Android, a página de vendas nunca aparece: "/" leva ao painel
+    // (o middleware manda ao login quem não tem sessão).
+    if (window.location.pathname === "/") window.location.replace("${TWA_HOME_PATH}");
   } catch {}
 })();`;
 }
