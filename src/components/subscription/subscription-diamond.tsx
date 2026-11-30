@@ -132,7 +132,7 @@ export function SubscriptionDiamond({ className }: { className?: string }) {
         >
           <span
             aria-hidden="true"
-            className="absolute -top-1.5 right-[4.25rem] size-3 rotate-45 border-l border-t border-emerald-600/20 bg-background"
+            className="absolute -top-1.5 right-[4.25rem] size-3 [transform:rotate(45deg)] border-l border-t border-emerald-600/20 bg-background"
           />
           <div className="flex items-start gap-3">
             <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-600 to-teal-500 text-white">
