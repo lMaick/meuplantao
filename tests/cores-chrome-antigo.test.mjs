@@ -28,7 +28,9 @@ test("o passo só troca a reserva, nunca o color-mix dentro de @supports", async
 });
 
 test("postcss usa o passo e o tema define os canais RGB claros e escuros", () => {
-  assert.match(read("postcss.config.mjs"), /"\.\/postcss\/cores-chrome-antigo\.cjs": \{\}/);
+  const config = read("postcss.config.mjs");
+  assert.match(config, /path\.join\(process\.cwd\(\), "postcss", "cores-chrome-antigo\.cjs"\)/);
+  assert.match(config, /\[coresChromeAntigo\]: \{\}/);
   const css = read("src/app/globals.css");
   const light = css.slice(css.indexOf(":root {"), css.indexOf("}", css.indexOf(":root {")));
   const dark = css.slice(css.indexOf(".dark {"), css.indexOf("}", css.indexOf(".dark {")));
