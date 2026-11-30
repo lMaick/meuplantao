@@ -707,7 +707,7 @@ export function ShiftCalendar({
                     {s.valor_previsto !== null && (
                       <div className="flex items-center justify-between text-xs pt-1">
                         <span className="text-muted-foreground">Valor do plantão:</span>
-                        <span className="font-mono font-bold text-foreground">
+                        <span className="valor-sensivel font-mono font-bold text-foreground">
                           {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
                             Number(s.valor_previsto)
                           )}
@@ -1092,7 +1092,8 @@ function Form({
                     >
                       <span className="truncate">{placeName}</span>
                       <span className={cn("shrink-0 font-medium", pressed ? "text-primary-foreground/90" : "text-muted-foreground")}>
-                        {preset.hora_inicio}–{preset.hora_fim} · {valueLabel}
+                        {preset.hora_inicio}–{preset.hora_fim} ·{" "}
+                        <span className={preset.valor_previsto === null ? undefined : "valor-sensivel"}>{valueLabel}</span>
                       </span>
                     </button>
                   );

@@ -55,7 +55,7 @@ export function DashboardAlerts({
                 )}
               </div>
               <h2 className="text-xl font-bold tracking-tight text-destructive break-words">
-                Você tem {money.format(summary.overdueAmount)} em atraso
+                Você tem <span className="valor-sensivel">{money.format(summary.overdueAmount)}</span> em atraso
               </h2>
               <p className="text-sm font-medium text-destructive/90">
                 {summary.overdueCount} {summary.overdueCount === 1 ? "plantão realizado está" : "plantões realizados estão"} com repasse vencido.
@@ -63,7 +63,7 @@ export function DashboardAlerts({
               {summary.topOverdue && (
                 <p className="pt-1 text-xs text-muted-foreground">
                   Maior pendência: <strong className="font-semibold text-foreground">{summary.topOverdue.responsibleName}</strong> ·{" "}
-                  {money.format(summary.topOverdue.balance)} ({summary.topOverdue.daysOverdue}{" "}
+                  <span className="valor-sensivel">{money.format(summary.topOverdue.balance)}</span> ({summary.topOverdue.daysOverdue}{" "}
                   {summary.topOverdue.daysOverdue === 1 ? "dia" : "dias"} em atraso)
                 </p>
               )}
@@ -110,7 +110,7 @@ export function DashboardAlerts({
               </Badge>
             </div>
             <h2 className="text-xl font-bold tracking-tight text-warning-foreground break-words">
-              {money.format(summary.upcomingAmount)} a receber nos próximos 7 dias
+              <span className="valor-sensivel">{money.format(summary.upcomingAmount)}</span> a receber nos próximos 7 dias
             </h2>
             <p className="text-sm font-medium text-warning-foreground/90">
               {summary.upcomingCount} {summary.upcomingCount === 1 ? "plantão realizado tem" : "plantões realizados têm"} repasse previsto para esta semana.
@@ -118,7 +118,7 @@ export function DashboardAlerts({
             {summary.topUpcoming && (
               <p className="pt-1 text-xs text-muted-foreground">
                 Próximo repasse: <strong className="font-semibold text-foreground">{summary.topUpcoming.responsibleName}</strong> ·{" "}
-                {money.format(summary.topUpcoming.balance)} (
+                <span className="valor-sensivel">{money.format(summary.topUpcoming.balance)}</span> (
                 {summary.topUpcoming.daysUntilDue === 0
                   ? "vence hoje"
                   : `vence em ${summary.topUpcoming.daysUntilDue} ${summary.topUpcoming.daysUntilDue === 1 ? "dia" : "dias"}`}

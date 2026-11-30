@@ -280,17 +280,17 @@ export default function HistoryView({
         <section aria-label="Totais financeiros" className="grid gap-3 sm:grid-cols-3">
           <StatCard
             label="Total previsto"
-            value={<span className="font-mono tracking-tight">{money.format(totals.expected)}</span>}
+            value={<span className="valor-sensivel font-mono tracking-tight">{money.format(totals.expected)}</span>}
             detail={`${rows.length} ${rows.length === 1 ? "plantão" : "plantões"} no filtro`}
           />
           <StatCard
             label="Total recebido"
-            value={<span className="font-mono tracking-tight text-emerald-600 dark:text-emerald-400">{money.format(totals.received)}</span>}
+            value={<span className="valor-sensivel font-mono tracking-tight text-emerald-600 dark:text-emerald-400">{money.format(totals.received)}</span>}
             detail="Pagamentos registrados"
           />
           <StatCard
             label="Saldo restante"
-            value={<span className="font-mono tracking-tight">{money.format(totals.balance)}</span>}
+            value={<span className="valor-sensivel font-mono tracking-tight">{money.format(totals.balance)}</span>}
             detail={totals.balance > 0 ? "Aguardando recebimento" : "100% quitado"}
           />
         </section>
@@ -397,13 +397,13 @@ export default function HistoryView({
                                 balance={balance}
                               />
                             </td>
-                            <td className="px-4 py-3.5 text-right font-medium text-foreground font-mono tracking-tight">
+                            <td className="valor-sensivel px-4 py-3.5 text-right font-medium text-foreground font-mono tracking-tight">
                               {money.format(expected)}
                             </td>
-                            <td className="px-4 py-3.5 text-right font-medium text-emerald-600 dark:text-emerald-400 font-mono tracking-tight">
+                            <td className="valor-sensivel px-4 py-3.5 text-right font-medium text-emerald-600 dark:text-emerald-400 font-mono tracking-tight">
                               {money.format(received)}
                             </td>
-                            <td className="px-4 py-3.5 text-right font-semibold text-foreground font-mono tracking-tight">
+                            <td className="valor-sensivel px-4 py-3.5 text-right font-semibold text-foreground font-mono tracking-tight">
                               {money.format(balance)}
                             </td>
                           </tr>
@@ -477,7 +477,7 @@ export default function HistoryView({
                             <span className="block text-[11px] font-medium text-muted-foreground">
                               Previsto
                             </span>
-                            <span className="mt-0.5 block font-medium text-foreground font-mono tracking-tight">
+                            <span className="valor-sensivel mt-0.5 block font-medium text-foreground font-mono tracking-tight">
                               {money.format(expected)}
                             </span>
                           </div>
@@ -485,7 +485,7 @@ export default function HistoryView({
                             <span className="block text-[11px] font-medium text-muted-foreground">
                               Recebido
                             </span>
-                            <span className="mt-0.5 block font-medium text-emerald-600 dark:text-emerald-400 font-mono tracking-tight">
+                            <span className="valor-sensivel mt-0.5 block font-medium text-emerald-600 dark:text-emerald-400 font-mono tracking-tight">
                               {money.format(received)}
                             </span>
                           </div>
@@ -495,7 +495,7 @@ export default function HistoryView({
                             </span>
                             <span
                               className={cn(
-                                "mt-0.5 block font-semibold font-mono tracking-tight",
+                                "valor-sensivel mt-0.5 block font-semibold font-mono tracking-tight",
                                 balance > 0 ? "text-foreground" : "text-muted-foreground"
                               )}
                             >

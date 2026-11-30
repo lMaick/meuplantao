@@ -22,6 +22,16 @@ const themeScript = `(() => {
   } catch {}
 })();`;
 
+// Preferência (não a marca do app): esconde valores em dinheiro antes da primeira
+// pintura, para o número real nunca aparecer por um instante. Ver `.valor-sensivel`.
+const hideValuesScript = `(() => {
+  try {
+    if (localStorage.getItem("mp_ocultar_valores") === "1") {
+      document.documentElement.setAttribute("data-ocultar-valores", "true");
+    }
+  } catch {}
+})();`;
+
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -58,6 +68,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script dangerouslySetInnerHTML={{ __html: twaBootstrapScript }} />
+        <script dangerouslySetInnerHTML={{ __html: hideValuesScript }} />
       </head>
       <body className="min-h-full flex flex-col">
         <ServiceWorkerRegister />
