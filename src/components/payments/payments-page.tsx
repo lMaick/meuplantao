@@ -8,6 +8,8 @@ import {
   ArrowUpRight,
   Calendar,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   CircleAlert,
   CreditCard,
   DollarSign,
@@ -26,7 +28,12 @@ import { listShifts, type Shift } from "@/lib/shifts";
 import { listObligations, type Obligation, isOverdue } from "@/lib/obligations";
 import { listPlaces, type Place } from "@/lib/places";
 import { listContacts, type Contact } from "@/lib/contacts";
-import { buildChargeMessage, buildWhatsAppUrl, normalizeBrazilianPhone } from "@/lib/contacts/whatsapp";
+import {
+  buildChargeMessage,
+  buildWhatsAppUrl,
+  groupOverdueByPhone,
+  normalizeBrazilianPhone,
+} from "@/lib/contacts/whatsapp";
 import { cn } from "cn";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input, Select, FinancialStatusBadge } from "@/components/ui/primitives";
@@ -55,6 +62,7 @@ type Row = {
   obligation: Obligation;
   placeName: string;
   responsible: string;
+  responsibleName: string | null;
   whatsappPhone: string | null;
   expected: number;
   received: number;
@@ -102,6 +110,8 @@ export default function PaymentsPage() {
   // Trava síncrona: dois toques seguidos em "Confirmar" não podem gerar dois pagamentos.
   const modalSubmittingRef = useRef(false);
   const autoOpenedRef = useRef(false);
+  const filterScrollRef = useRef<HTMLDivElement>(null);
+  const [filterScroll, setFilterScroll] = useState({ left: false, right: false });
 
   // Inline general form state (for backward compatibility & accessibility)
   const [inlineShiftId, setInlineShiftId] = useState("");
@@ -153,6 +163,9 @@ export default function PaymentsPage() {
         const expected = Number(obligation.valor_devido);
         const balance = Math.max(0, Number(obligation.saldo ?? 0));
         const overdue = balance > 0 && isOverdue(obligation.data_prevista);
+        const contactName = obligation.responsavel_contact_id
+          ? contactNames.get(obligation.responsavel_contact_id) ?? null
+          : null;
 
         return [
           {
@@ -160,8 +173,9 @@ export default function PaymentsPage() {
             obligation,
             placeName: placeNames.get(shift.place_id) ?? "Local não informado",
             responsible: obligation.responsavel_contact_id
-              ? `Contato · ${contactNames.get(obligation.responsavel_contact_id) ?? "não informado"}`
+              ? `Contato · ${contactName ?? "não informado"}`
               : `Local · ${placeNames.get(obligation.responsavel_place_id ?? "") ?? "não informado"}`,
+            responsibleName: contactName,
             whatsappPhone: obligation.responsavel_contact_id
               ? contactPhones.get(obligation.responsavel_contact_id) ?? null
               : null,
@@ -211,6 +225,70 @@ export default function PaymentsPage() {
     }
     return { todos: rows.length, atrasados, aVencer, pagos };
   }, [rows]);
+
+  const groupedOverdue = useMemo(
+    () =>
+      groupOverdueByPhone(
+        rows
+          .filter((row) => row.isOverdue && row.whatsappPhone)
+          .map((row) => ({
+            phone: row.whatsappPhone,
+            responsibleName: row.responsibleName ?? row.placeName,
+            shiftDate: row.shift.data,
+            placeName: row.placeName,
+            balance: row.balance,
+            daysOverdue: Math.max(0, daysSinceIso(row.obligation.data_prevista)),
+          })),
+      ),
+    [rows],
+  );
+
+  useEffect(() => {
+    if (loading) return;
+    const el = filterScrollRef.current;
+    if (!el) return;
+
+    let frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const maxScroll = el.scrollWidth - el.clientWidth;
+        const nextLeft = el.scrollLeft > 2;
+        const nextRight = maxScroll > 2 && el.scrollLeft < maxScroll - 2;
+        setFilterScroll((prev) =>
+          prev.left === nextLeft && prev.right === nextRight
+            ? prev
+            : { left: nextLeft, right: nextRight },
+        );
+      });
+    };
+
+    measure();
+    el.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("resize", measure);
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    observer?.observe(el);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      el.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+      observer?.disconnect();
+    };
+  }, [loading, counts.todos, counts.atrasados, counts.aVencer, counts.pagos]);
+
+  function scrollFilters(direction: "left" | "right") {
+    const el = filterScrollRef.current;
+    if (!el) return;
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const step = Math.max(140, Math.round(el.clientWidth * 0.65));
+    el.scrollBy({
+      left: direction === "right" ? step : -step,
+      behavior: reducedMotion ? "auto" : "smooth",
+    });
+  }
 
   const selectedInline = rows.find(({ shift }) => shift.id === inlineShiftId);
   const inlineRemaining = selectedInline?.balance ?? 0;
@@ -579,35 +657,122 @@ export default function PaymentsPage() {
           </div>
 
           {/* Filter Pills with >= 44px Touch Targets */}
-          <div
-            className="flex gap-2 overflow-x-auto pb-1 text-sm no-scrollbar"
-            role="group"
-            aria-label="Filtrar recebimentos por status"
-          >
-            {filters.map(([val, label, count]) => {
-              const active = filter === val;
-              return (
-                <Button
-                  key={val}
-                  type="button"
-                  variant={active ? "default" : "outline"}
-                  className="h-11 min-h-[44px] shrink-0 gap-2 px-4 font-medium"
-                  onClick={() => setFilter(val)}
-                  aria-pressed={active}
-                >
-                  <span>{label}</span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                      active ? "bg-primary-foreground/20 text-primary-foreground" : "bg-muted text-muted-foreground"
-                    }`}
+          <div className="relative min-w-0">
+            <div
+              ref={filterScrollRef}
+              className="flex gap-2 overflow-x-auto pb-1 text-sm no-scrollbar"
+              role="group"
+              aria-label="Filtrar recebimentos por status"
+            >
+              {filters.map(([val, label, count]) => {
+                const active = filter === val;
+                return (
+                  <Button
+                    key={val}
+                    type="button"
+                    variant={active ? "default" : "outline"}
+                    className="h-11 min-h-[44px] shrink-0 gap-2 px-4 font-medium"
+                    onClick={() => setFilter(val)}
+                    aria-pressed={active}
                   >
-                    {count}
+                    <span>{label}</span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                        active ? "bg-primary-foreground/20 text-primary-foreground" : "bg-muted text-muted-foreground"
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </Button>
+                );
+              })}
+            </div>
+
+            {filterScroll.left && (
+              <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pb-1 pr-6 bg-gradient-to-r from-background/95 via-background/85 to-transparent">
+                <button
+                  type="button"
+                  onClick={() => scrollFilters("left")}
+                  aria-label="Rolar filtros para a esquerda"
+                  className="pointer-events-auto inline-flex size-11 min-h-[44px] min-w-[44px] items-center justify-start rounded-full text-foreground cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  <span className="flex size-8 items-center justify-center rounded-full border border-muted-foreground/25 bg-card/95 shadow-sm transition-colors hover:bg-muted">
+                    <ChevronLeft className="size-4" aria-hidden="true" />
                   </span>
-                </Button>
-              );
-            })}
+                </button>
+              </div>
+            )}
+
+            {filterScroll.right && (
+              <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pb-1 pl-6 bg-gradient-to-l from-background/95 via-background/85 to-transparent">
+                <button
+                  type="button"
+                  onClick={() => scrollFilters("right")}
+                  aria-label="Rolar filtros para a direita"
+                  className="pointer-events-auto inline-flex size-11 min-h-[44px] min-w-[44px] items-center justify-end rounded-full text-foreground cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  <span className="flex size-8 items-center justify-center rounded-full border border-muted-foreground/25 bg-card/95 shadow-sm transition-colors hover:bg-muted">
+                    <ChevronRight className="size-4" aria-hidden="true" />
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
+
+        {(filter === "todos" || filter === "atrasados") && groupedOverdue.length > 0 && (
+          <div
+            aria-labelledby="grouped-whatsapp-title"
+            className="rounded-2xl border border-success/30 bg-success/10 p-4 shadow-xs"
+          >
+            <div className="flex items-start gap-3">
+              <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-success/15 text-emerald-700 dark:text-emerald-400 ring-1 ring-success/25">
+                <MessageCircle className="size-4.5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1 space-y-3">
+                <div>
+                  <h3 id="grouped-whatsapp-title" className="text-sm font-bold tracking-tight text-foreground">
+                    Cobrança agrupada por WhatsApp
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Envie todos os plantões atrasados do mesmo responsável em uma única mensagem.
+                  </p>
+                </div>
+                <ul className="space-y-2">
+                  {groupedOverdue.map((group) => (
+                    <li
+                      key={group.phone}
+                      className="flex flex-col gap-2 rounded-xl border border-border/80 bg-card px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-foreground">{group.responsibleName}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {group.items.length} plantões em atraso · Total{" "}
+                          <span className="valor-sensivel font-mono font-semibold text-foreground">
+                            {money.format(group.totalBalance)}
+                          </span>
+                        </p>
+                      </div>
+                      <a
+                        href={group.whatsappUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Cobrar ${group.responsibleName} no WhatsApp (${group.items.length} plantões em atraso)`}
+                        className={cn(
+                          buttonVariants({ variant: "default", size: "default" }),
+                          "h-11 min-h-[44px] min-w-[44px] shrink-0 gap-2 px-4 font-semibold",
+                        )}
+                      >
+                        <MessageCircle className="size-4 shrink-0" aria-hidden="true" />
+                        <span>Cobrar no WhatsApp</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Content Body: EmptyState vs Card Grid */}
         {visible.length === 0 ? (
