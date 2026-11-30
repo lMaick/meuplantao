@@ -20,6 +20,7 @@ import { listPlaces, type Place } from "@/lib/places";
 import { listPayments, type Payment } from "@/lib/payments";
 import { listShifts, type Shift } from "@/lib/shifts";
 import { isOverdue, listObligations, type Obligation } from "@/lib/obligations";
+import { getCachedResource } from "@/lib/cache/data-cache";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -51,29 +52,38 @@ const bahiaTime = (value = new Date()) =>
   new Intl.DateTimeFormat("en-GB", { timeZone: "America/Bahia", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(value);
 
 export function Dashboard() {
-  const [shifts, setShifts] = useState<Shift[]>([]);
-  const [payments, setPayments] = useState<Payment[]>([]);
-  const [obligations, setObligations] = useState<Obligation[]>([]);
-  const [places, setPlaces] = useState<Place[]>([]);
-  const [contacts, setContacts] = useState<Contact[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [initialCache] = useState(() => {
+    const s = getCachedResource<Shift[]>("shifts");
+    const p = getCachedResource<Payment[]>("payments");
+    const o = getCachedResource<Obligation[]>("obligations");
+    const l = getCachedResource<Place[]>("places");
+    const c = getCachedResource<Contact[]>("contacts");
+    const ready = s !== null && p !== null && o !== null && l !== null && c !== null;
+    return { s, p, o, l, c, ready };
+  });
+  const [shifts, setShifts] = useState<Shift[]>(initialCache.s ?? []);
+  const [payments, setPayments] = useState<Payment[]>(initialCache.p ?? []);
+  const [obligations, setObligations] = useState<Obligation[]>(initialCache.o ?? []);
+  const [places, setPlaces] = useState<Place[]>(initialCache.l ?? []);
+  const [contacts, setContacts] = useState<Contact[]>(initialCache.c ?? []);
+  const [loading, setLoading] = useState(!initialCache.ready);
   const [error, setError] = useState<string | null>(null);
   const [period, setPeriod] = useState<string>(ALL_PERIODS);
   const [placeId, setPlaceId] = useState<string>(ALL_PLACES);
   const [onboardingReady, setOnboardingReady] = useState(false);
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
 
-  async function load() {
-    setLoading(true);
+  async function load({ background = false, force = false }: { background?: boolean; force?: boolean } = {}) {
+    if (!background) setLoading(true);
     setError(null);
     try {
       const [nextShifts, nextPayments, nextObligations, nextPlaces, nextContacts] =
         await Promise.all([
-          listShifts(),
-          listPayments(),
-          listObligations(),
-          listPlaces(),
-          listContacts(),
+          listShifts({ force }),
+          listPayments({ force }),
+          listObligations({ force }),
+          listPlaces({ force }),
+          listContacts({ force }),
         ]);
       setShifts(nextShifts);
       setPayments(nextPayments);
@@ -81,15 +91,17 @@ export function Dashboard() {
       setPlaces(nextPlaces);
       setContacts(nextContacts);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Não foi possível carregar o dashboard.");
+      if (!background) {
+        setError(reason instanceof Error ? reason.message : "Não foi possível carregar o dashboard.");
+      }
     } finally {
-      setLoading(false);
+      if (!background) setLoading(false);
     }
   }
 
   useEffect(() => {
-    void load();
-  }, []);
+    void load({ background: initialCache.ready });
+  }, [initialCache.ready]);
 
   // Plantão confirmado/cancelado no cartão: atualiza o item na hora e recarrega
   // as obrigações (criadas pelo RPC) sem voltar ao skeleton.
@@ -98,7 +110,7 @@ export function Dashboard() {
     try {
       setObligations(await listObligations());
     } catch {
-      void load();
+      void load({ background: true, force: true });
     }
   }
 
@@ -208,7 +220,7 @@ export function Dashboard() {
         <p role="alert" className="text-center text-sm font-medium text-destructive">
           {error}
         </p>
-        <Button variant="outline" onClick={() => void load()}>
+        <Button variant="outline" onClick={() => void load({ force: true })}>
           Tentar novamente
         </Button>
       </div>
@@ -241,7 +253,7 @@ export function Dashboard() {
     <div className="w-full min-w-0 max-w-7xl mx-auto px-4 py-6 text-foreground sm:px-8 space-y-6 lg:space-y-8">
         <header className="flex items-center justify-between gap-4">
           <h1 className="sr-only lg:not-sr-only lg:text-3xl lg:font-extrabold lg:tracking-tight lg:text-foreground">Início</h1>
-          <Button variant="outline" size="sm" onClick={() => void load()} className="hidden min-h-[44px] rounded-xl font-medium border-border/80 shadow-xs hover:border-primary/40 lg:inline-flex">
+          <Button variant="outline" size="sm" onClick={() => void load({ background: true, force: true })} className="hidden min-h-[44px] rounded-xl font-medium border-border/80 shadow-xs hover:border-primary/40 lg:inline-flex">
             <RefreshCw className="mr-2 size-4" />
             Atualizar
           </Button>

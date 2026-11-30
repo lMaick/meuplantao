@@ -15,6 +15,7 @@ import {
   type Contact,
   type ContactInput,
 } from "@/lib/contacts";
+import { getCachedResource } from "@/lib/cache/data-cache";
 import { useFocusTrap } from "@/lib/accessibility/use-focus-trap";
 import { isFormDirty, useFormBackGuard } from "@/lib/forms/use-form-back-guard";
 import { DiscardPrompt } from "@/components/ui/discard-prompt";
@@ -27,27 +28,28 @@ function formatPhone(phone: string | null) {
 }
 
 export function ContactsPage() {
-  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [initialContacts] = useState(() => getCachedResource<Contact[]>("contacts"));
+  const [contacts, setContacts] = useState<Contact[]>(initialContacts ?? []);
   const [form, setForm] = useState<ContactInput>(emptyForm);
   const [initialForm, setInitialForm] = useState<ContactInput>(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(initialContacts === null);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const contactDialogRef = useRef<HTMLElement>(null);
   useFocusTrap(isFormOpen, contactDialogRef);
 
-  async function loadContacts() {
+  async function loadContacts({ background = false, force = false }: { background?: boolean; force?: boolean } = {}) {
     try {
-      setLoading(true);
+      if (!background) setLoading(true);
       setError(null);
-      setContacts(await listContacts());
+      setContacts(await listContacts({ force }));
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Não foi possível carregar os contatos.");
     } finally {
-      setLoading(false);
+      if (!background) setLoading(false);
     }
   }
 
@@ -116,7 +118,7 @@ export function ContactsPage() {
       if (editingId) await updateContact(editingId, input);
       else await createContact(input);
       setIsFormOpen(false);
-      await loadContacts();
+      await loadContacts({ background: true });
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Não foi possível salvar o contato.");
     } finally {

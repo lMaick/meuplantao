@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/client";
 import { getAuthenticatedUserId, throwOnError } from "@/lib/dal";
+import { fetchCachedResource, invalidateCache } from "../cache/data-cache";
 
 export const templateColors = {
   azul: "bg-blue-600",
@@ -20,12 +21,22 @@ export type ShiftTemplate = {
   valor_previsto: number | null;
 };
 
-export async function listShiftTemplates(): Promise<ShiftTemplate[]> {
+export async function listShiftTemplates(options?: { force?: boolean }): Promise<ShiftTemplate[]> {
   const userId = await getAuthenticatedUserId();
-  const { data, error } = await createClient().from("shift_templates")
-    .select("id,nome,cor,place_id,hora_inicio,hora_fim,valor_previsto").eq("user_id", userId).order("nome");
-  await throwOnError(error);
-  return data ?? [];
+  return fetchCachedResource(
+    "shift_templates",
+    userId,
+    async () => {
+      const { data, error } = await createClient()
+        .from("shift_templates")
+        .select("id,nome,cor,place_id,hora_inicio,hora_fim,valor_previsto")
+        .eq("user_id", userId)
+        .order("nome");
+      await throwOnError(error);
+      return data ?? [];
+    },
+    options,
+  );
 }
 
 export async function createShiftTemplate(input: Omit<ShiftTemplate, "id">): Promise<ShiftTemplate> {
@@ -34,5 +45,6 @@ export async function createShiftTemplate(input: Omit<ShiftTemplate, "id">): Pro
     .insert({ ...input, user_id: userId }).select().single();
   if (error?.code === "23505") throw new Error("Já existe um turno com esse nome neste local.");
   await throwOnError(error);
+  invalidateCache("shift_templates");
   return data as ShiftTemplate;
 }

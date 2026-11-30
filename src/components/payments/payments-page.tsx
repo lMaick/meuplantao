@@ -28,6 +28,7 @@ import { listShifts, type Shift } from "@/lib/shifts";
 import { listObligations, type Obligation, isOverdue } from "@/lib/obligations";
 import { listPlaces, type Place } from "@/lib/places";
 import { listContacts, type Contact } from "@/lib/contacts";
+import { getCachedResource } from "@/lib/cache/data-cache";
 import {
   buildChargeMessage,
   buildWhatsAppUrl,
@@ -82,12 +83,22 @@ export default function PaymentsPage() {
   const paramPlaceId = searchParams.get("placeId");
   const openObligationId = searchParams.get("open");
 
-  const [payments, setPayments] = useState<Payment[]>([]);
-  const [shifts, setShifts] = useState<Shift[]>([]);
-  const [obligations, setObligations] = useState<Obligation[]>([]);
-  const [places, setPlaces] = useState<Place[]>([]);
-  const [contacts, setContacts] = useState<Contact[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [initialCache] = useState(() => {
+    const p = getCachedResource<Payment[]>("payments");
+    const s = getCachedResource<Shift[]>("shifts");
+    const o = getCachedResource<Obligation[]>("obligations");
+    const l = getCachedResource<Place[]>("places");
+    const c = getCachedResource<Contact[]>("contacts");
+    const ready = p !== null && s !== null && o !== null && l !== null && c !== null;
+    return { p, s, o, l, c, ready };
+  });
+
+  const [payments, setPayments] = useState<Payment[]>(initialCache.p ?? []);
+  const [shifts, setShifts] = useState<Shift[]>(initialCache.s ?? []);
+  const [obligations, setObligations] = useState<Obligation[]>(initialCache.o ?? []);
+  const [places, setPlaces] = useState<Place[]>(initialCache.l ?? []);
+  const [contacts, setContacts] = useState<Contact[]>(initialCache.c ?? []);
+  const [loading, setLoading] = useState(!initialCache.ready);
 
   const [userPeriod, setPeriod] = useState<string | null>(null);
   const [userPlaceId, setPlaceId] = useState<string | null>(null);
