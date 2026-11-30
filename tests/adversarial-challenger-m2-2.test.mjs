@@ -470,8 +470,12 @@ describe("Empirical Stress-Testing: Skeletons Layout Shift & DOM Integrity", () 
 
     // Max width wrapper (MAI-115: single responsive div, fluid to ultrawide)
     assert.ok(
-      markup.includes("mx-auto max-w-7xl space-y-8"),
-      "DashboardSkeleton reproduces exact max-w-7xl space-y-8 wrapper"
+      markup.includes("mx-auto max-w-7xl space-y-6 lg:space-y-8"),
+      "DashboardSkeleton reproduces exact max-w-7xl responsive spacing wrapper"
+    );
+    assert.ok(
+      dashboardSource.includes("max-w-7xl mx-auto px-4 py-6 text-foreground sm:px-8 space-y-6 lg:space-y-8"),
+      "Dashboard source keeps the same responsive spacing"
     );
 
     // 4 KPI cards grid match (MAI-115: xl breakpoint avoids squeeze at 1024px with 256px sidebar)

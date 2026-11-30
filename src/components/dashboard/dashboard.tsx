@@ -302,6 +302,12 @@ export function Dashboard() {
           </section>
         )}
 
+        <WeekStrip
+          shifts={shifts.filter((shift) => matchesPlace(shift.place_id, placeId))}
+          todayIso={data.today}
+          placeFiltered={placeId !== ALL_PLACES}
+        />
+
         <section data-tour="inicio-resumo" aria-label="Resumo financeiro" className="grid min-w-0 grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-4">
           {kpis.map(({ label, value, Icon, money: isMoney, tone }) => (
             <div
@@ -324,11 +330,6 @@ export function Dashboard() {
             </div>
           ))}
         </section>
-
-        <WeekStrip
-          shifts={shifts.filter((shift) => matchesPlace(shift.place_id, placeId))}
-          todayIso={data.today}
-        />
 
         <DashboardAlerts summary={alertsSummary} placeId={placeId} />
 
