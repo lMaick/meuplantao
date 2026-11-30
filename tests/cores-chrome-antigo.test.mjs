@@ -59,3 +59,35 @@ test("degradês têm direção sem 'in oklab' quando o navegador não entende", 
     assert.match(css, new RegExp(`\\.bg-gradient-to-${dir}, \\.bg-linear-to-${dir} \\{ --tw-gradient-position: to `));
   }
 });
+
+test("reserva aceita opacidades arbitrárias em colchetes do Tailwind v4", () => {
+  const { fallbackValue } = plugin;
+  assert.equal(fallbackValue(".bg-destructive\\/\\[0\\.02\\]", "var(--destructive)"), "rgb(var(--destructive-rgb) / 2%)");
+  assert.equal(fallbackValue(".bg-destructive\\/\\[\\.05\\]", "var(--destructive)"), "rgb(var(--destructive-rgb) / 5%)");
+  assert.equal(fallbackValue(".bg-destructive\\/\\[2\\%\\]", "var(--destructive)"), "rgb(var(--destructive-rgb) / 2%)");
+  assert.equal(fallbackValue(".bg-destructive\\/\\[2%\\]", "var(--destructive)"), "rgb(var(--destructive-rgb) / 2%)");
+  assert.equal(fallbackValue(".bg-primary\\/\\[12\\.5\\%\\]", "var(--primary)"), "rgb(var(--primary-rgb) / 12.5%)");
+  assert.equal(fallbackValue(".bg-primary\\/\\[0\\]", "var(--primary)"), "rgb(var(--primary-rgb) / 0%)");
+  assert.equal(fallbackValue(".bg-primary\\/\\[1\\]", "var(--primary)"), "rgb(var(--primary-rgb) / 100%)");
+  // valores fora da faixa ou inválidos continuam ignorados
+  assert.equal(fallbackValue(".bg-destructive\\/\\[1\\.5\\]", "var(--destructive)"), null);
+  assert.equal(fallbackValue(".bg-destructive\\/\\[150\\%\\]", "var(--destructive)"), null);
+  assert.equal(fallbackValue(".bg-destructive\\/\\[\\%\\]", "var(--destructive)"), null);
+  assert.equal(fallbackValue(".bg-destructive\\/\\[var\\(--x\\)\\]", "var(--destructive)"), null);
+});
+
+test("regra com opacidade em colchetes e seletor misto é convertida sem afetar o sólido", async () => {
+  const input = `.bg-destructive, .bg-destructive\\/\\[0\\.02\\], .bg-destructive\\/\\[\\.05\\] { background-color: var(--destructive); @supports (color: color-mix(in lab, red, red)) { background-color: color-mix(in oklab, var(--destructive) 2%, transparent); } }
+.hover\\:bg-primary\\/\\[2\\%\\]:hover { background-color: var(--primary); }`;
+  const { css } = await postcss([plugin()]).process(input, { from: undefined });
+  assert.match(css, /\.bg-destructive \{ background-color: var\(--destructive\);/);
+  assert.match(css, /\.bg-destructive\\\/\\\[0\\\.02\\\] \{ background-color: rgb\(var\(--destructive-rgb\) \/ 2%\);/);
+  assert.match(css, /\.bg-destructive\\\/\\\[\\\.05\\\] \{ background-color: rgb\(var\(--destructive-rgb\) \/ 5%\);/);
+  assert.match(css, /\.hover\\:bg-primary\\\/\\\[2\\%\\\]:hover \{ background-color: rgb\(var\(--primary-rgb\) \/ 2%\); \}/);
+});
+
+test("cartão atrasado em A Receber usa bg-destructive/5 sem opacidade decimal frágil", () => {
+  const payments = read("src/components/payments/payments-page.tsx");
+  assert.match(payments, /border-destructive\/40 bg-destructive\/5/);
+  assert.doesNotMatch(payments, /bg-destructive\/\[0\.02\]/);
+});
