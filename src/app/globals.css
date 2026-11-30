@@ -96,6 +96,20 @@
   --sidebar-accent-foreground: oklch(0.20 0.04 155);
   --sidebar-border: oklch(0.92 0.008 240);
   --sidebar-ring: oklch(0.55 0.16 155 / 40%);
+  /* Canais RGB das cores acima, só para a reserva do Chrome antigo
+     (postcss/cores-chrome-antigo.cjs). Mantenha em sincronia com o oklch. */
+  --background-rgb: 249 252 255;
+  --foreground-rgb: 3 10 17;
+  --card-rgb: 255 255 255;
+  --primary-rgb: 0 139 69;
+  --secondary-rgb: 232 246 236;
+  --muted-rgb: 241 244 246;
+  --muted-foreground-rgb: 84 95 104;
+  --accent-rgb: 224 245 230;
+  --destructive-rgb: 231 0 11;
+  --success-rgb: 0 156 80;
+  --warning-rgb: 208 134 0;
+  --info-rgb: 0 127 220;
 }
 
 .dark {
@@ -138,6 +152,18 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.70 0.16 155 / 40%);
+  --background-rgb: 3 10 17;
+  --foreground-rgb: 250 250 250;
+  --card-rgb: 7 17 23;
+  --primary-rgb: 43 187 113;
+  --secondary-rgb: 15 31 20;
+  --muted-rgb: 16 23 28;
+  --muted-foreground-rgb: 135 145 152;
+  --accent-rgb: 15 31 20;
+  --destructive-rgb: 255 100 103;
+  --success-rgb: 53 193 119;
+  --warning-rgb: 242 166 24;
+  --info-rgb: 45 166 250;
 }
 
 @layer base {
@@ -204,6 +230,25 @@
 .motion-success { animation: success-in 220ms cubic-bezier(0.16, 1, 0.3, 1); }
 .motion-tour-in { animation: success-in 200ms cubic-bezier(0.16, 1, 0.3, 1); }
 
+/* Folhas e janelas (formulários, assinatura, boas-vindas).
+   Altura máxima em dvh (acompanha a barra do navegador) com reserva em vh
+   para Chrome < 108, que não conhece dvh: sem a reserva o formulário ficava
+   mais alto que a tela, com o topo escondido e sem rolar.
+   overscroll-behavior: contain evita que puxar para baixo dentro da janela
+   recarregue a página (e feche o formulário). */
+.max-h-folha {
+  max-height: 90vh;
+  overscroll-behavior: contain;
+}
+.max-h-folha-92 {
+  max-height: 92vh;
+  overscroll-behavior: contain;
+}
+@supports (height: 1dvh) {
+  .max-h-folha { max-height: 90dvh; }
+  .max-h-folha-92 { max-height: 92dvh; }
+}
+
 /* Dicas e boas-vindas: sem deslocamento para quem pede menos movimento, só aparece. */
 @media (prefers-reduced-motion: reduce) {
   .motion-tour-in,
@@ -212,4 +257,18 @@
 
 html[data-twa="true"] [data-twa-hide="true"] {
   display: none !important;
+}
+
+/* Degradês no Chrome antigo (< 111): o Tailwind v4 escreve a direção com
+   "in oklab", que esse navegador não entende, e o degradê some (texto branco
+   em fundo branco). Sem suporte, usa a mesma direção sem "in oklab". */
+@supports not (background-image: linear-gradient(in oklab, red, red)) {
+  .bg-gradient-to-t, .bg-linear-to-t { --tw-gradient-position: to top; }
+  .bg-gradient-to-tr, .bg-linear-to-tr { --tw-gradient-position: to top right; }
+  .bg-gradient-to-r, .bg-linear-to-r { --tw-gradient-position: to right; }
+  .bg-gradient-to-br, .bg-linear-to-br { --tw-gradient-position: to bottom right; }
+  .bg-gradient-to-b, .bg-linear-to-b { --tw-gradient-position: to bottom; }
+  .bg-gradient-to-bl, .bg-linear-to-bl { --tw-gradient-position: to bottom left; }
+  .bg-gradient-to-l, .bg-linear-to-l { --tw-gradient-position: to left; }
+  .bg-gradient-to-tl, .bg-linear-to-tl { --tw-gradient-position: to top left; }
 }

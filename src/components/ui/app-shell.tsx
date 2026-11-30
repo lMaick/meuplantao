@@ -18,7 +18,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { cn } from "cn";
@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { LogoutButton } from "@/lib/auth/logout-button";
 import { useFocusTrap } from "@/lib/accessibility/use-focus-trap";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
-import { TrialBadge, TrialBadgeMobile, PaywallModal } from "@/components/subscription";
+import { TrialBadge, SubscriptionDiamond, PaywallModal } from "@/components/subscription";
 import { SubscriptionProvider, useSubscription, canCreateShift } from "@/lib/subscription";
 import { useIsTwa } from "@/lib/twa/use-is-twa";
 
@@ -87,6 +87,46 @@ function BrandLogo({
         {showStatus && (
           <span className="size-1.5 shrink-0 rounded-full bg-emerald-500 inline-block animate-pulse" />
         )}
+      </span>
+    </span>
+  );
+}
+
+/** "Bom dia" / "Boa tarde" / "Boa noite" pelo relógio do aparelho. */
+export function greetingFor(date: Date): string {
+  const hour = date.getHours();
+  if (hour < 5) return "Boa noite";
+  if (hour < 12) return "Bom dia";
+  if (hour < 18) return "Boa tarde";
+  return "Boa noite";
+}
+
+/** "Dom, 29 de novembro" */
+export function headerDateLabel(date: Date): string {
+  const weekday = new Intl.DateTimeFormat("pt-BR", { weekday: "short" }).format(date).replace(".", "");
+  const rest = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long" }).format(date);
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${rest}`;
+}
+
+const subscribeMinute = (onChange: () => void) => {
+  const id = setInterval(onChange, 60_000);
+  return () => clearInterval(id);
+};
+const minuteSnapshot = () => Math.floor(Date.now() / 60_000);
+const serverMinuteSnapshot = () => null;
+
+/**
+ * Saudação e data do topo no celular. No servidor não há relógio do aparelho:
+ * renderiza vazio e preenche no cliente (sem erro de hidratação).
+ */
+function HeaderGreeting() {
+  const minute = useSyncExternalStore(subscribeMinute, minuteSnapshot, serverMinuteSnapshot);
+  const now = minute === null ? null : new Date(minute * 60_000);
+  return (
+    <span className="flex min-w-0 flex-col leading-tight">
+      <span className="truncate text-xs font-medium text-muted-foreground">{now ? greetingFor(now) : " "}</span>
+      <span className="truncate text-[1.05rem] font-bold tracking-tight text-foreground">
+        {now ? headerDateLabel(now) : "MeuPlantão"}
       </span>
     </span>
   );
@@ -249,26 +289,37 @@ function AppShellInner({ children }: { children: ReactNode }) {
         </nav>
       </aside>
 
-      {/* Mobile Top Header (z-20) */}
-      <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border/80 bg-background/95 px-4 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md lg:hidden">
+      {/* Mobile Top Header (z-20): saudação + data, assinatura (diamante) e menu */}
+      <header className="sticky top-0 z-20 flex h-[4.25rem] items-center justify-between gap-3 border-b border-border/60 bg-background/95 px-4 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md lg:hidden">
         <Link
           href="/dashboard"
-          className="flex min-h-[44px] min-w-0 items-center gap-2.5 font-bold tracking-tight text-foreground group"
+          aria-label="MeuPlantão, ir para o início"
+          className="flex min-h-[44px] min-w-0 items-center gap-2.5 text-foreground"
         >
-          <BrandLogo priority />
+          <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-xl bg-white shadow-md shadow-emerald-500/20 ring-1 ring-border/60">
+            <Image
+              src={BRAND_LOGO_SRC}
+              alt=""
+              width={36}
+              height={36}
+              sizes="36px"
+              className="size-9 object-contain"
+              priority
+            />
+          </span>
+          <HeaderGreeting />
         </Link>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <TrialBadgeMobile />
-          <ThemeToggle compact />
+        <div className="flex shrink-0 items-center gap-2">
+          <SubscriptionDiamond />
           <Button
-          size="icon"
-          variant="ghost"
-          aria-label="Abrir menu de opções"
-          data-tour="nav-menu"
-          className="size-11 min-h-[44px] min-w-[44px] rounded-xl text-foreground hover:bg-muted active:bg-muted/80"
-          onClick={() => setDrawerOpen(true)}
-        >
-          <Menu className="size-6" />
+            size="icon"
+            variant="ghost"
+            aria-label="Abrir menu de opções"
+            data-tour="nav-menu"
+            className="size-11 min-h-[44px] min-w-[44px] rounded-xl border border-border bg-background text-foreground hover:bg-muted active:bg-muted/80"
+            onClick={() => setDrawerOpen(true)}
+          >
+            <Menu className="size-5" />
           </Button>
         </div>
       </header>
@@ -326,6 +377,10 @@ function AppShellInner({ children }: { children: ReactNode }) {
               ))}
 
               <div className="mt-auto border-t border-border/80 pt-4">
+                <div className="mb-2 flex min-h-[44px] items-center justify-between gap-3 px-3.5 text-sm font-medium text-muted-foreground">
+                  <span>Modo escuro</span>
+                  <ThemeToggle compact />
+                </div>
                 <div className="flex items-center gap-3 px-2 py-1 text-sm text-muted-foreground">
                   <LogOut className="size-5 shrink-0" />
                   <div className="flex-1 [&_button]:min-h-[44px] [&_button]:w-full [&_button]:justify-center">
@@ -343,12 +398,30 @@ function AppShellInner({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      {/* Mobile Bottom Navigation Bar (z-30) */}
+      {/* Mobile Bottom Navigation Bar (z-30): 2 abas, "+" grande no meio, 2 abas */}
       <nav
         className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(4.25rem+env(safe-area-inset-bottom,0px))] grid-cols-5 border-t border-border/80 bg-background/95 px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_-1px_3px_rgba(0,0,0,0.05)] backdrop-blur-md lg:hidden"
         aria-label="Navegação móvel"
       >
-        {primary.map(({ href, short, icon: Icon, tour }) => {
+        {[primary[0], primary[1], null, primary[2], primary[3]].map((item) => {
+          if (item === null) {
+            return (
+              <Link
+                key="novo"
+                href="/calendario?novo=1"
+                onClick={handleNewShift}
+                data-tour="nav-novo"
+                aria-label={blocked ? (isTwa ? "Novo plantão (modo leitura)" : "Novo plantão (assinatura necessária)") : "Cadastrar novo plantão"}
+                className="group relative flex h-full min-h-[44px] w-full flex-col items-center justify-start select-none touch-manipulation"
+              >
+                <span className="-mt-6 grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-500 text-white shadow-lg shadow-emerald-700/30 ring-4 ring-background transition-transform group-active:scale-90">
+                  <Plus className="size-7 stroke-[2.5]" aria-hidden="true" />
+                </span>
+                <span className="sr-only">Novo Plantão</span>
+              </Link>
+            );
+          }
+          const { href, short, icon: Icon, tour } = item;
           const isActive = active(href);
           return (
             <Link
@@ -365,8 +438,8 @@ function AppShellInner({ children }: { children: ReactNode }) {
             >
               <div
                 className={cn(
-                  "grid size-7 place-items-center rounded-full transition-transform group-active:scale-90",
-                  isActive && "bg-primary/15 ring-1 ring-primary/30"
+                  "grid h-7 w-12 place-items-center rounded-full transition-transform group-active:scale-90",
+                  isActive && "bg-primary/15"
                 )}
               >
                 <Icon
@@ -382,22 +455,6 @@ function AppShellInner({ children }: { children: ReactNode }) {
             </Link>
           );
         })}
-
-        {/* 5th Navigation Item: Novo Plantão Quick Action */}
-        <Link
-          href="/calendario?novo=1"
-          onClick={handleNewShift}
-          data-tour="nav-novo"
-          aria-label={blocked ? (isTwa ? "Novo plantão (modo leitura)" : "Novo plantão (assinatura necessária)") : "Cadastrar novo plantão"}
-          className="group flex h-full min-h-[44px] w-full flex-col items-center justify-center select-none py-1 px-0.5 text-center touch-manipulation transition-colors"
-        >
-          <span className="grid size-7 place-items-center rounded-full bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-md shadow-emerald-500/25 transition-transform group-active:scale-90">
-            <Plus className="size-4 stroke-[2.5]" />
-          </span>
-          <span className="mt-0.5 max-w-full truncate text-[0.65rem] font-semibold text-primary leading-none tracking-tight">
-            Novo Plantão
-          </span>
-        </Link>
       </nav>
       {/* MAI-126: botão acessível alternativo + Paywall global reativo */}
       <button
