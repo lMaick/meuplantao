@@ -1,18 +1,31 @@
 import Link from "next/link";
 import { cn } from "cn";
 import type { Shift } from "@/lib/shifts";
-import { shiftCountByDay, weekDays } from "@/lib/dashboard/week";
+import { overnightSpillDays, shiftCountByDay, weekDays } from "@/lib/dashboard/week";
 
 const weekdayInitial = ["D", "S", "T", "Q", "Q", "S", "S"];
 const weekdayName = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 
 /**
  * Faixa "Esta semana" do Início: os 7 dias com hoje em destaque e um ponto
- * nos dias com plantão (cancelados não contam). Toque abre o dia na Agenda.
+ * nos dias com plantão (cancelados não contam; plantão da noite anterior que
+ * termina de manhã também marca o dia). Toque abre o dia na Agenda. Quando hoje
+ * está livre, avisa logo abaixo. `placeFiltered` diz que a lista já veio filtrada
+ * por local, para o aviso não afirmar que o dia está livre em geral.
  */
-export function WeekStrip({ shifts, todayIso }: { shifts: Shift[]; todayIso: string }) {
+export function WeekStrip({
+  shifts,
+  todayIso,
+  placeFiltered = false,
+}: {
+  shifts: Shift[];
+  todayIso: string;
+  placeFiltered?: boolean;
+}) {
   const days = weekDays(todayIso);
   const counts = shiftCountByDay(shifts);
+  const spill = overnightSpillDays(shifts);
+  const todayFree = (counts.get(todayIso) ?? 0) === 0 && !spill.has(todayIso);
 
   return (
     <section aria-labelledby="week-strip-title" className="min-w-0">
@@ -28,9 +41,16 @@ export function WeekStrip({ shifts, todayIso }: { shifts: Shift[]; todayIso: str
         {days.map((iso, index) => {
           const isToday = iso === todayIso;
           const count = counts.get(iso) ?? 0;
+          const fromPreviousNight = spill.has(iso);
+          const busy = count > 0 || fromPreviousNight;
           const dayNumber = Number(iso.slice(8, 10));
+          const countLabel = count === 0 ? "" : count === 1 ? "1 plantão" : `${count} plantões`;
           const label = `${isToday ? "Hoje, " : ""}${weekdayName[index]}, dia ${dayNumber}: ${
-            count === 0 ? "sem plantão" : count === 1 ? "1 plantão" : `${count} plantões`
+            !busy
+              ? "sem plantão"
+              : [countLabel, fromPreviousNight ? "plantão da noite anterior termina de manhã" : ""]
+                  .filter(Boolean)
+                  .join(" e ")
           }`;
           return (
             <li key={iso} className="min-w-0">
@@ -53,7 +73,7 @@ export function WeekStrip({ shifts, todayIso }: { shifts: Shift[]; todayIso: str
                   aria-hidden="true"
                   className={cn(
                     "mt-1 size-1.5 rounded-full",
-                    count === 0 ? "bg-transparent" : isToday ? "bg-white" : "bg-emerald-500"
+                    !busy ? "bg-transparent" : isToday ? "bg-white" : "bg-emerald-500"
                   )}
                 />
               </Link>
@@ -61,6 +81,11 @@ export function WeekStrip({ shifts, todayIso }: { shifts: Shift[]; todayIso: str
           );
         })}
       </ol>
+      {todayFree && (
+        <p className="mt-2.5 text-sm text-muted-foreground">
+          Sem plantão agendado hoje{placeFiltered ? " neste local" : ""}
+        </p>
+      )}
     </section>
   );
 }

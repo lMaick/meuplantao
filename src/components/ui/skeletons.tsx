@@ -38,7 +38,8 @@ export function CardSkeleton({
 }
 
 /**
- * Dashboard view skeleton: metric cards + alert banner skeleton
+ * Dashboard view skeleton: mesma ordem do Início (próximo plantão, semana,
+ * indicadores 2x2, alertas, filtros e os dois cartões) para não dar salto de layout.
  */
 export function DashboardSkeleton() {
   return (
@@ -47,29 +48,53 @@ export function DashboardSkeleton() {
       aria-label="Carregando resumo financeiro..."
       className="min-h-screen bg-background px-4 py-6 text-foreground sm:px-8"
     >
-      <div className="mx-auto max-w-7xl space-y-8">
-        {/* Header */}
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-2">
-            <Skeleton className="h-3.5 w-24 rounded" />
-            <Skeleton className="h-8 w-56 sm:w-72 rounded-lg" />
-            <Skeleton className="h-4 w-64 sm:w-96 rounded" />
-          </div>
-          <Skeleton className="h-10 w-28 rounded-lg shrink-0" />
+      <div className="mx-auto max-w-7xl space-y-6 lg:space-y-8">
+        {/* Header: no celular o título fica só para leitor de tela */}
+        <header className="hidden items-center justify-between gap-4 lg:flex">
+          <Skeleton className="h-9 w-40 rounded-lg" />
+          <Skeleton className="h-11 w-28 rounded-xl shrink-0" />
         </header>
 
-        {/* Quick Nav Pills */}
-        <div className="flex flex-wrap gap-4">
-          <Skeleton className="h-11 w-44 rounded-lg" />
-          <Skeleton className="h-11 w-52 rounded-lg" />
+        {/* Próximo plantão */}
+        <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs sm:p-6">
+          <div className="flex items-center justify-between gap-3">
+            <Skeleton className="h-4 w-40 rounded" />
+            <Skeleton className="h-6 w-20 rounded-full" />
+          </div>
+          <Skeleton className="mt-3 h-8 w-3/4 rounded-lg sm:w-1/2" />
+          <Skeleton className="mt-2 h-5 w-32 rounded" />
+          <div className="mt-4 grid grid-cols-3 gap-2 sm:max-w-lg sm:gap-3">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <Skeleton key={i} className="h-[4.5rem] rounded-2xl" />
+            ))}
+          </div>
+          <Skeleton className="mt-3 h-5 w-28 rounded" />
         </div>
 
-        {/* Filter bar */}
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4">
-          <Skeleton className="h-11 w-40 rounded-lg" />
-          <Skeleton className="h-11 w-24 rounded-lg" />
-          <Skeleton className="h-11 w-48 rounded-lg" />
-        </div>
+        {/* Esta semana: 7 dias e a linha de aviso */}
+        <section aria-hidden="true" className="min-w-0">
+          <div className="mb-2.5 flex items-center justify-between">
+            <Skeleton className="h-4 w-24 rounded" />
+            <Skeleton className="h-4 w-16 rounded" />
+          </div>
+          <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+            {Array.from({ length: 7 }).map((_, i) => (
+              <Skeleton key={i} className="min-h-[4.25rem] rounded-2xl" />
+            ))}
+          </div>
+          <Skeleton className="mt-2.5 h-4 w-48 rounded" />
+        </section>
+
+        {/* KPI metrics cards (quadradinhos 2x2 no celular, 4 colunas no computador) */}
+        <section className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-2 xl:grid-cols-4 xl:gap-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="rounded-2xl border border-border bg-card p-4 shadow-xs">
+              <Skeleton className="size-10 rounded-xl" />
+              <Skeleton className="mt-3 h-7 w-28 rounded-lg" />
+              <Skeleton className="mt-1.5 h-3.5 w-20 rounded" />
+            </div>
+          ))}
+        </section>
 
         {/* Alert banner skeleton */}
         <div className="rounded-2xl border border-border/80 bg-muted/40 p-5 shadow-sm">
@@ -89,18 +114,12 @@ export function DashboardSkeleton() {
           </div>
         </div>
 
-        {/* KPI metrics cards (4 grid items) */}
-        <section className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="rounded-2xl border border-border bg-card p-5 shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
-                <Skeleton className="h-4 w-24 rounded" />
-                <Skeleton className="size-5 rounded-md" />
-              </div>
-              <Skeleton className="h-8 w-36 rounded-lg" />
-            </div>
-          ))}
-        </section>
+        {/* Filter bar */}
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4">
+          <Skeleton className="h-11 w-40 rounded-lg" />
+          <Skeleton className="h-11 w-24 rounded-lg" />
+          <Skeleton className="h-11 w-48 rounded-lg" />
+        </div>
 
         {/* 2 Split cards: Recebimentos pendentes & Próximos 7 dias */}
         <section className="grid gap-6 lg:grid-cols-2">

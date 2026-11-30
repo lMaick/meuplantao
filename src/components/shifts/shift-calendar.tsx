@@ -39,6 +39,7 @@ import { getHolidayMap, type Holiday, type HolidayKind } from "@/lib/holidays";
 import { useHolidayPrefs } from "@/lib/preferences/use-preferences";
 import { UFS } from "@/lib/preferences/holiday-prefs";
 import { buildRecentPresets, matchesPreset, type ShiftPreset } from "@/lib/shifts/recent-presets";
+import { createShiftTemplate, listShiftTemplates, templateColors, type TemplateColor, type ShiftTemplate } from "@/lib/shifts/templates";
 import { PageTour } from "@/components/tour/page-tour";
 import { TOURS } from "@/lib/tour/steps";
 
@@ -74,7 +75,7 @@ const colors: Record<ShiftStatus, string> = {
 type ShiftSaveInput = Parameters<typeof saveShiftWithObligation>[1];
 
 /** Valores copiados de um plantão existente para abrir um NOVO plantão. */
-type ShiftDraft = Pick<Shift, "place_id" | "hora_inicio" | "hora_fim" | "valor_previsto">;
+type ShiftDraft = Pick<Shift, "place_id" | "hora_inicio" | "hora_fim" | "valor_previsto" | "template_id">;
 
 /** Estado de um lote que salvou só parte das datas. */
 type BulkRetry = { input: ShiftSaveInput; failed: BulkFailure[] };
@@ -144,6 +145,19 @@ export function ShiftCalendar({
   const [shifts, setShifts] = useState(initialShifts);
   // Locais criados dentro do formulário entram aqui sem recarregar a página.
   const [places, setPlaces] = useState(initialPlaces);
+  const [templates, setTemplates] = useState<ShiftTemplate[]>([]);
+  const [templateState, setTemplateState] = useState<"loading" | "ready" | "error">("loading");
+  useEffect(() => {
+    let active = true;
+    void listShiftTemplates().then((items) => {
+      if (active) {
+        setTemplates(items);
+        setTemplateState("ready");
+      }
+    }).catch(() => { if (active) setTemplateState("error"); });
+    return () => { active = false; };
+  }, []);
+  const templateById = useMemo(() => new Map(templates.map((item) => [item.id, item])), [templates]);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [obligations, setObligations] = useState<Obligation[]>([]);
   const [filter, setFilter] = useState<ShiftStatus | "todos">("todos");
@@ -174,6 +188,7 @@ export function ShiftCalendar({
   function openDuplicate(source: Shift) {
     resetBulk();
     setDraft({
+      template_id: source.template_id,
       place_id: source.place_id,
       hora_inicio: source.hora_inicio,
       hora_fim: source.hora_fim,
@@ -298,6 +313,7 @@ export function ShiftCalendar({
         : false;
 
     const input = {
+      template_id: data.has("template_id") ? String(data.get("template_id")) || null : undefined,
       place_id: String(data.get("place_id")),
       data: String(data.get("data")),
       hora_inicio: String(data.get("hora_inicio")),
@@ -475,7 +491,9 @@ export function ShiftCalendar({
                           key={s.id}
                           className={cn(
                             "size-1.5 rounded-full shrink-0",
-                            isSelected
+                            s.template_id && templateById.has(s.template_id)
+                              ? templateColors[templateById.get(s.template_id)!.cor]
+                              : isSelected
                               ? "bg-primary-foreground"
                               : s.status === "realizado"
                               ? "bg-emerald-500"
@@ -568,7 +586,8 @@ export function ShiftCalendar({
                               colors[s.status]
                             )}
                           >
-                            {s.hora_inicio.slice(0, 5)} · {name(s.place_id)}
+                            {s.template_id && <TemplateDot template={templateById.get(s.template_id)} />}
+                            {s.hora_inicio.slice(0, 5)} · {(s.template_id && templateById.get(s.template_id)?.nome) || name(s.place_id)}
                           </div>
                         ))}
                         {list.length > 2 && (
@@ -683,6 +702,7 @@ export function ShiftCalendar({
               />
             ) : (
               selectedShifts.map((s) => {
+                const template = s.template_id ? templateById.get(s.template_id) : undefined;
                 const isNight = s.hora_inicio >= "18:00" || s.hora_inicio < "06:00";
                 const obl = obligations.find((item) => item.shift_id === s.id);
                 const saldo = obl ? Math.max(0, Number(obl.saldo ?? 0)) : null;
@@ -697,7 +717,7 @@ export function ShiftCalendar({
                     <div className="flex items-start justify-between gap-2">
                       <div className="space-y-1">
                         <h3 className="font-bold text-foreground text-base leading-snug">
-                          {name(s.place_id)}
+                          {template && <><TemplateDot template={template} />{template.nome} · </>}{name(s.place_id)}
                         </h3>
                         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                           <span className="flex items-center gap-1">
@@ -800,6 +820,9 @@ export function ShiftCalendar({
           onContactCreated={addContact}
           date={selected}
           draft={editing ? null : draft}
+          templates={templates}
+          templateState={templateState}
+          onTemplateCreated={(item) => setTemplates((items) => [...items, item])}
           presets={recentPresets}
           retry={editing ? null : bulkRetry}
           close={closeForm}
@@ -820,6 +843,10 @@ function formatMoneyShort(value: number): string {
   return Number.isInteger(value) ? moneyWhole.format(value) : moneyCents.format(value);
 }
 
+function TemplateDot({ template }: { template?: ShiftTemplate }) {
+  return template ? <span aria-hidden="true" className={cn("mr-1.5 inline-block size-2.5 rounded-full", templateColors[template.cor])} /> : null;
+}
+
 function Form({
   shift,
   obligation,
@@ -830,6 +857,9 @@ function Form({
   date,
   draft,
   presets,
+  templates,
+  templateState,
+  onTemplateCreated,
   retry,
   close: discardAndClose,
   save,
@@ -844,6 +874,9 @@ function Form({
   date: string;
   draft: ShiftDraft | null;
   presets: ShiftPreset[];
+  templates: ShiftTemplate[];
+  templateState: "loading" | "ready" | "error";
+  onTemplateCreated: (item: ShiftTemplate) => void;
   retry: BulkRetry | null;
   close: () => void;
   save: (data: FormData, extraDates?: string[], pendingPlace?: Place | null) => Promise<void>;
@@ -869,6 +902,11 @@ function Form({
   );
   const isNewShift = !shift;
   const [placeId, setPlaceId] = useState(shift?.place_id ?? draft?.place_id ?? places[0]?.id ?? "");
+  const originalTemplate = shift?.template_id ?? draft?.template_id ?? "";
+  const [templateId, setTemplateId] = useState(originalTemplate);
+  const [creatingTemplate, setCreatingTemplate] = useState(false);
+  const [templateName, setTemplateName] = useState("");
+  const [templateColor, setTemplateColor] = useState<TemplateColor>("azul");
   const [horaInicio, setHoraInicio] = useState(shift?.hora_inicio ?? draft?.hora_inicio ?? "");
   const [horaFim, setHoraFim] = useState(shift?.hora_fim ?? draft?.hora_fim ?? "");
   const [dataValue, setDataValue] = useState(shift?.data ?? (draft ? "" : date));
@@ -902,7 +940,7 @@ function Form({
     extraDates,
   };
   const [initialSnapshot] = useState<ShiftFormSnapshot>(() => currentSnapshot);
-  const dirty = isShiftFormDirty(initialSnapshot, currentSnapshot, {
+  const dirty = templateId !== originalTemplate || creatingTemplate || isShiftFormDirty(initialSnapshot, currentSnapshot, {
     hasBulkRetry: retry !== null,
     hasOpenSubform: addingContact || (addingPlace && places.length > 0),
   });
@@ -933,6 +971,7 @@ function Form({
   const isBecomingCanceled = status === "cancelado" && (!shift || shift.status !== "cancelado");
 
   function handlePlaceChange(nextPlaceId: string) {
+    setTemplateId("");
     setPlaceId(nextPlaceId);
     // Só sugere em plantão novo e nunca sobrescreve o que a pessoa digitou.
     if (!isNewShift || valor.trim() !== "") return;
@@ -942,6 +981,7 @@ function Form({
 
   // Atalho de plantão recente: preenche local, horário e valor; mantém a data escolhida.
   function applyPreset(preset: ShiftPreset) {
+    setTemplateId("");
     setPlaceId(preset.place_id);
     setAddingPlace(false);
     setHoraInicio(preset.hora_inicio);
@@ -951,6 +991,7 @@ function Form({
   const showPresets = isNewShift && !draft && !locked && presets.length > 0;
 
   function handlePlaceCreated(place: Place) {
+    setTemplateId("");
     onPlaceCreated(place);
     setPlaceId(place.id);
     setAddingPlace(false);
@@ -961,6 +1002,33 @@ function Form({
       setResponsibleType("local");
       setResponsibleId(place.id);
     }
+  }
+
+  function chooseTemplate(id: string) {
+    setTemplateId(id);
+    const item = templates.find((candidate) => candidate.id === id);
+    if (!item) return;
+    setAddingPlace(false);
+    setPlaceId(item.place_id);
+    setHoraInicio(item.hora_inicio.slice(0, 5));
+    setHoraFim(item.hora_fim.slice(0, 5));
+    setValor(item.valor_previsto === null ? "" : String(item.valor_previsto));
+  }
+
+  async function saveTemplate() {
+    if (!templateName.trim() || !placeId || showPlaceForm || !horaInicio || !horaFim || horaInicio === horaFim)
+      throw new Error("Escolha um local salvo, preencha início e fim diferentes e dê um nome ao turno.");
+    const amount = valor.trim() ? Number(valor) : null;
+    if (amount !== null && (!Number.isFinite(amount) || amount < 0))
+      throw new Error("Confira o valor do plantão.");
+    const item = await createShiftTemplate({
+      nome: templateName.trim(), cor: templateColor, place_id: placeId,
+      hora_inicio: horaInicio, hora_fim: horaFim, valor_previsto: amount,
+    });
+    onTemplateCreated(item);
+    setTemplateId(item.id);
+    setTemplateName("");
+    setCreatingTemplate(false);
   }
 
   function handleContactCreated(contact: Contact) {
@@ -1045,6 +1113,10 @@ function Form({
         aria-busy={busy}
         onSubmit={(event) => {
           event.preventDefault();
+          if (creatingTemplate) {
+            setError("Salve o turno ou feche o cadastro de turno antes de continuar.");
+            return;
+          }
           if (isBecomingCanceled && !confirmCancel) {
             setConfirmCancel(true);
             return;
@@ -1057,7 +1129,10 @@ function Form({
             if (submitPendingPlace && !pendingPlace) {
               throw new Error("Não foi possível salvar o local. Confira os dados e tente novamente.");
             }
-            if (pendingPlace) applyPendingPlace(data, pendingPlace);
+            if (pendingPlace) {
+              applyPendingPlace(data, pendingPlace);
+              if (data.has("template_id")) data.set("template_id", "");
+            }
             await save(data, canRepeat ? extraDates : [], pendingPlace);
           });
         }}
@@ -1089,6 +1164,17 @@ function Form({
                 Informe o local e o horário do plantão.
               </p>
             </div>
+          {templateState === "error" && <p role="status" className="text-xs text-muted-foreground">Turnos salvos indisponíveis. Você pode preencher o plantão normalmente.</p>}
+          {templateState === "ready" && templates.length > 0 && (
+            <label className="grid gap-1.5 text-sm font-medium">
+              Turno salvo
+              <Select value={templateId} onChange={(event) => chooseTemplate(event.target.value)}>
+                <option value="">Sem turno salvo</option>
+                {templates.map((item) => <option key={item.id} value={item.id}>{item.nome} · {places.find((place) => place.id === item.place_id)?.nome}</option>)}
+              </Select>
+            </label>
+          )}
+          {(templateId || originalTemplate) && <Input type="hidden" name="template_id" value={templateId} />}
           {showPresets && (
             <div className="grid gap-1.5">
               <p id="shift-presets-label" className="text-xs font-semibold text-muted-foreground">
@@ -1097,7 +1183,7 @@ function Form({
               <div role="group" aria-labelledby="shift-presets-label" className="flex flex-wrap gap-2">
                 {presets.map((preset) => {
                   const placeName = places.find((p) => p.id === preset.place_id)?.nome ?? "Local";
-                  const pressed = matchesPreset(preset, { placeId, horaInicio, horaFim, valor });
+                  const pressed = !templateId && matchesPreset(preset, { placeId, horaInicio, horaFim, valor });
                   const valueLabel =
                     preset.valor_previsto === null ? "sem valor" : formatMoneyShort(preset.valor_previsto);
                   return (
@@ -1220,6 +1306,26 @@ function Form({
             />
           </div>
 
+          {templateState === "ready" && !showPlaceForm && (
+            <div className="grid gap-2">
+              <button type="button" aria-expanded={creatingTemplate} className="min-h-11 justify-self-start text-sm font-semibold text-primary" onClick={() => setCreatingTemplate(!creatingTemplate)}>
+                {creatingTemplate ? "Fechar cadastro de turno" : "Salvar estes dados como turno"}
+              </button>
+              {creatingTemplate && (
+                <div className="grid gap-3 rounded-xl border p-3">
+                  <label className="grid gap-1 text-sm">Nome do turno
+                    <Input maxLength={50} value={templateName} placeholder="Ex.: UTI Noite" onChange={(event) => setTemplateName(event.target.value)} />
+                  </label>
+                  <label className="grid gap-1 text-sm">Cor no calendário
+                    <Select value={templateColor} onChange={(event) => setTemplateColor(event.target.value as TemplateColor)}>
+                      {Object.keys(templateColors).map((color) => <option key={color} value={color}>{color[0].toUpperCase() + color.slice(1)}</option>)}
+                    </Select>
+                  </label>
+                  <Button type="button" variant="outline" className="min-h-11" onClick={() => void run(saveTemplate)}>Salvar turno</Button>
+                </div>
+              )}
+            </div>
+          )}
           {status === "realizado" && (
             <div className="grid gap-4 rounded-xl border border-border/70 bg-muted/20 p-3.5 sm:p-4">
               <p className="text-xs leading-relaxed text-muted-foreground">
