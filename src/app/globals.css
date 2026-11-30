@@ -204,16 +204,6 @@
 .motion-success { animation: success-in 220ms cubic-bezier(0.16, 1, 0.3, 1); }
 .motion-tour-in { animation: success-in 200ms cubic-bezier(0.16, 1, 0.3, 1); }
 
-/* Dicas e boas-vindas: sem deslocamento para quem pede menos movimento, só aparece. */
-@media (prefers-reduced-motion: reduce) {
-  .motion-tour-in,
-  .motion-success { animation: overlay-in 150ms ease-out; }
-}
-
-html[data-twa="true"] [data-twa-hide="true"] {
-  display: none !important;
-}
-
 /* Folhas e janelas (formulários, assinatura, boas-vindas).
    Altura máxima em dvh (acompanha a barra do navegador) com reserva em vh
    para Chrome < 108, que não conhece dvh: sem a reserva o formulário ficava
@@ -231,4 +221,14 @@ html[data-twa="true"] [data-twa-hide="true"] {
 @supports (height: 1dvh) {
   .max-h-folha { max-height: 90dvh; }
   .max-h-folha-92 { max-height: 92dvh; }
+}
+
+/* Dicas e boas-vindas: sem deslocamento para quem pede menos movimento, só aparece. */
+@media (prefers-reduced-motion: reduce) {
+  .motion-tour-in,
+  .motion-success { animation: overlay-in 150ms ease-out; }
+}
+
+html[data-twa="true"] [data-twa-hide="true"] {
+  display: none !important;
 }
