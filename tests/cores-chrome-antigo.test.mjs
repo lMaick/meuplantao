@@ -27,6 +27,18 @@ test("o passo só troca a reserva, nunca o color-mix dentro de @supports", async
   assert.match(css, /\.x\\\/20 \{ color: var\(--primary\); \}/, "regra dentro de @supports fica igual");
 });
 
+test("regra juntada no build (sólido + /50) é separada: o sólido continua sólido", async () => {
+  // Formato do build de produção do Tailwind (regras com a mesma declaração juntas).
+  const input = `.bg-card, .bg-card\\/50 { background-color: var(--card); }
+.text-primary, .text-primary\\/80, .hover\\:text-primary\\/80:hover { color: var(--primary); }`;
+  const { css } = await postcss([plugin()]).process(input, { from: undefined });
+  assert.match(css, /\.bg-card \{ background-color: var\(--card\); \}/, "bg-card sólido intacto");
+  assert.match(css, /\.bg-card\\\/50 \{ background-color: rgb\(var\(--card-rgb\) \/ 50%\); \}/);
+  assert.match(css, /\.text-primary \{ color: var\(--primary\); \}/);
+  assert.match(css, /\.text-primary\\\/80, \.hover\\:text-primary\\\/80:hover \{ color: rgb\(var\(--primary-rgb\) \/ 80%\); \}/);
+  assert.doesNotMatch(css, /\.bg-card, \.bg-card/, "lista mista não sobra");
+});
+
 test("postcss usa o passo e o tema define os canais RGB claros e escuros", () => {
   const config = read("postcss.config.mjs");
   assert.match(config, /path\.join\(process\.cwd\(\), "postcss", "cores-chrome-antigo\.cjs"\)/);

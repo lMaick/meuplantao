@@ -46,15 +46,62 @@ function fallbackValue(selector, value) {
   return `rgb(var(--${token[1]}-rgb) / ${percent}%)`;
 }
 
+function opacityOf(selector) {
+  const match = OPACITY_IN_SELECTOR.exec(selector);
+  return match ? match[1] : null;
+}
+
+function hasTokenDecl(rule) {
+  return (rule.nodes ?? []).some((node) => node.type === "decl" && fallbackValue(".x\\/1", node.value));
+}
+
+/**
+ * No build de produção o Tailwind junta regras com a mesma declaração, por
+ * exemplo `.bg-card, .bg-card\/50 { background-color: var(--card) }`. Trocar
+ * a reserva nessa regra deixaria o `bg-card` sólido transparente. Antes de
+ * mexer, separa a lista em uma regra por opacidade (sólidos juntos).
+ */
+function splitMixedSelectors(rule) {
+  const selectors = rule.selectors ?? [rule.selector];
+  const groups = new Map();
+  for (const selector of selectors) {
+    const key = opacityOf(selector) ?? "solid";
+    groups.set(key, [...(groups.get(key) ?? []), selector]);
+  }
+  if (groups.size <= 1) return [rule];
+  const parts = [];
+  for (const group of groups.values()) {
+    const part = rule.clone({ selectors: group });
+    rule.before(part);
+    parts.push(part);
+  }
+  rule.remove();
+  return parts;
+}
+
+function applyFallbacks(rule) {
+  for (const node of rule.nodes ?? []) {
+    if (node.type !== "decl") continue;
+    const next = fallbackValue(rule.selector, node.value);
+    if (next) node.value = next;
+  }
+}
+
 const plugin = () => ({
   postcssPlugin: "meuplantao-cores-chrome-antigo",
   OnceExit(root) {
-    root.walkDecls((decl) => {
-      const rule = decl.parent;
-      if (!rule || rule.type !== "rule" || insideSupports(rule)) return;
-      const next = fallbackValue(rule.selector, decl.value);
-      if (next) decl.value = next;
+    const targets = [];
+    root.walkRules((rule) => {
+      if (insideSupports(rule) || !hasTokenDecl(rule)) return;
+      if (!opacityOf(rule.selector)) return;
+      targets.push(rule);
     });
+    for (const rule of targets) {
+      for (const part of splitMixedSelectors(rule)) {
+        // Cada parte tem só uma opacidade (ou nenhuma: sólidos ficam iguais).
+        if (opacityOf(part.selector)) applyFallbacks(part);
+      }
+    }
   },
 });
 plugin.postcss = true;
