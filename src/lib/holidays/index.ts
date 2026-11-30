@@ -1,15 +1,83 @@
 /**
  * Feriados estaduais (lei estadual ou distrital em vigor), por UF.
- * Fonte de cada um: campo `lei`. Conferidos em fontes oficiais; ver
- * `tests/feriados-estaduais.test.mjs` para os casos cobertos.
+ * Pesquisa conferida em 30/11/2026 nas fontes oficiais (Assembleias, portais
+ * de legislação e governos); a lei de cada um está no campo `lei`.
+ * Ver `tests/feriados-estaduais.test.mjs`.
+ *
+ * Fora de propósito: GO 26/7 e 24/10 (só folga dos servidores estaduais),
+ * SC 25/11 (fora do calendário oficial de 2026); MT e PR não têm feriado
+ * estadual. Remanejamentos decididos por decreto a cada ano (ex.: AC, TO)
+ * não entram: a agenda mostra a data da lei.
  *
  * `fixo`: mesmo dia todo ano. `pascoa`: N dias depois do domingo de Páscoa.
+ * `domingo`: a data da lei, passada para o domingo seguinte quando não cai
+ * num domingo (feriado transferível de SC, Lei 18.531/2022).
  */
 export type StateHolidaySpec =
   | { name: string; type: "fixo"; month: number; day: number; lei: string }
-  | { name: string; type: "pascoa"; offset: number; lei: string };
+  | { name: string; type: "pascoa"; offset: number; lei: string }
+  | { name: string; type: "domingo"; month: number; day: number; lei: string };
 
-export const STATE_HOLIDAYS: Readonly<Record<string, readonly StateHolidaySpec[]>> = {};
+const fixo = (name: string, month: number, day: number, lei: string): StateHolidaySpec => ({ name, type: "fixo", month, day, lei });
+const pascoa = (name: string, offset: number, lei: string): StateHolidaySpec => ({ name, type: "pascoa", offset, lei });
+
+export const STATE_HOLIDAYS: Readonly<Record<string, readonly StateHolidaySpec[]>> = {
+  AC: [
+    fixo("Dia do Católico", 1, 20, "Lei estadual 3.137/2016"),
+    fixo("Dia do Evangélico", 1, 23, "Lei estadual 1.538/2004"),
+    fixo("Dia Internacional da Mulher", 3, 8, "Lei estadual 1.411/2001"),
+    fixo("Aniversário do Acre", 6, 15, "Lei estadual 14/1964"),
+    fixo("Dia da Amazônia", 9, 5, "Lei estadual 243/1968"),
+    fixo("Tratado de Petrópolis", 11, 17, "Lei estadual 57/1965"),
+  ],
+  AL: [
+    fixo("São João", 6, 24, "Lei estadual 5.508/1993"),
+    fixo("São Pedro", 6, 29, "Lei estadual 5.509/1993"),
+    fixo("Emancipação de Alagoas", 9, 16, "Lei estadual 9.358/2024"),
+    fixo("Dia do Evangélico", 11, 30, "Lei estadual 7.530/2013 (Decreto 95.021/2023)"),
+  ],
+  AP: [
+    fixo("São José", 3, 19, "Lei estadual 667/2002"),
+    fixo("Dia de Cabralzinho", 5, 15, "Lei estadual 2.213/2017"),
+    fixo("Data Magna do Amapá", 9, 13, "Constituição do Amapá, art. 355"),
+  ],
+  AM: [fixo("Elevação do Amazonas a Província", 9, 5, "Lei Promulgada 25/1977")],
+  BA: [fixo("Independência da Bahia", 7, 2, "Constituição da Bahia, art. 6º, § 3º")],
+  CE: [fixo("Data Magna do Ceará", 3, 25, "Constituição do Ceará, art. 18 (EC 73/2011)")],
+  DF: [
+    fixo("Aniversário de Brasília", 4, 21, "Lei distrital 72/1989"),
+    pascoa("Corpus Christi", 60, "Lei distrital 72/1989"),
+    fixo("Dia do Evangélico", 11, 30, "Lei distrital 963/1995"),
+  ],
+  ES: [pascoa("Nossa Senhora da Penha", 8, "Lei estadual 11.010/2019")],
+  GO: [],
+  MA: [fixo("Adesão do Maranhão à Independência", 7, 28, "Lei estadual 2.457/1964")],
+  MT: [],
+  MS: [fixo("Criação de Mato Grosso do Sul", 10, 11, "Lei estadual 10/1979")],
+  MG: [fixo("Data Magna de Minas Gerais", 4, 21, "Constituição de Minas Gerais, art. 256")],
+  PA: [fixo("Adesão do Pará à Independência", 8, 15, "Lei estadual 5.999/1996")],
+  PB: [fixo("Data Magna da Paraíba", 8, 5, "Lei estadual 10.601/2015")],
+  PR: [],
+  PE: [fixo("Data Magna de Pernambuco", 3, 6, "Lei estadual 16.241/2017")],
+  PI: [fixo("Dia do Piauí", 10, 19, "Lei estadual 176/1937")],
+  RJ: [
+    pascoa("Carnaval", -47, "Lei estadual 5.243/2008"),
+    fixo("São Jorge", 4, 23, "Lei estadual 5.198/2008"),
+    pascoa("Corpus Christi", 60, "Lei estadual 11.002/2025"),
+  ],
+  RN: [fixo("Mártires de Cunhaú e Uruaçu", 10, 3, "Lei estadual 8.913/2006")],
+  RS: [fixo("Revolução Farroupilha", 9, 20, "Constituição do RS, art. 6º (EC 11/1995)")],
+  RO: [fixo("Data Magna de Rondônia", 1, 4, "Lei estadual 2.291/2010")],
+  RR: [fixo("Aniversário de Roraima", 10, 5, "Constituição de Roraima, art. 9º")],
+  SC: [{ name: "Dia de Santa Catarina", type: "domingo", month: 8, day: 11, lei: "Lei estadual 18.531/2022" }],
+  SP: [fixo("Revolução Constitucionalista", 7, 9, "Lei estadual 9.497/1997")],
+  SE: [fixo("Independência de Sergipe", 7, 8, "Constituição de Sergipe, art. 269")],
+  TO: [
+    fixo("Senhor do Bonfim", 8, 15, "Lei estadual 4.509/2024"),
+    fixo("Nossa Senhora da Natividade", 9, 8, "Lei estadual 627/1993"),
+    fixo("Criação do Tocantins", 10, 5, "Lei estadual 98/1989"),
+  ],
+};
 
 export type HolidayKind = "nacional" | "estadual" | "facultativo";
 
@@ -82,6 +150,11 @@ function computeEasterParts(year: number): { month: number; day: number } {
   return { month, day };
 }
 
+/** Dias até o domingo seguinte (0 se a data já cai num domingo). */
+function daysToSunday(year: number, month: number, day: number): number {
+  return (7 - new Date(Date.UTC(year, month - 1, day)).getUTCDay()) % 7;
+}
+
 /** Retorna a data do domingo de Páscoa no formato AAAA-MM-DD. */
 export function getEasterDate(year: number): string {
   const { month, day } = computeEasterParts(year);
@@ -123,9 +196,9 @@ export function getHolidays(year: number, options: HolidayOptions = {}): Holiday
 
   const state: Holiday[] = (options.uf ? STATE_HOLIDAYS[options.uf] ?? [] : []).map((spec) => ({
     date:
-      spec.type === "fixo"
-        ? formatUtcDate(year, spec.month, spec.day)
-        : formatUtcDate(year, easterMonth, easterDay, spec.offset),
+      spec.type === "pascoa"
+        ? formatUtcDate(year, easterMonth, easterDay, spec.offset)
+        : formatUtcDate(year, spec.month, spec.day, spec.type === "domingo" ? daysToSunday(year, spec.month, spec.day) : 0),
     name: spec.name,
     kind: "estadual",
   }));
