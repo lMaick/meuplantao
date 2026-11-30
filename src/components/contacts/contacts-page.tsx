@@ -16,6 +16,8 @@ import {
   type ContactInput,
 } from "@/lib/contacts";
 import { useFocusTrap } from "@/lib/accessibility/use-focus-trap";
+import { isFormDirty, useFormBackGuard } from "@/lib/forms/use-form-back-guard";
+import { DiscardPrompt } from "@/components/ui/discard-prompt";
 
 const emptyForm: ContactInput = { nome: "", telefone: "", tipo: "instituicao" };
 
@@ -27,6 +29,7 @@ function formatPhone(phone: string | null) {
 export function ContactsPage() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [form, setForm] = useState<ContactInput>(emptyForm);
+  const [initialForm, setInitialForm] = useState<ContactInput>(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -67,13 +70,16 @@ export function ContactsPage() {
 
   function openCreate() {
     setForm(emptyForm);
+    setInitialForm(emptyForm);
     setEditingId(null);
     setError(null);
     setIsFormOpen(true);
   }
 
   function openEdit(contact: Contact) {
-    setForm({ nome: contact.nome, telefone: contact.telefone ?? "", tipo: contact.tipo ?? "instituicao" });
+    const editForm: ContactInput = { nome: contact.nome, telefone: contact.telefone ?? "", tipo: contact.tipo ?? "instituicao" };
+    setForm(editForm);
+    setInitialForm(editForm);
     setEditingId(contact.id);
     setError(null);
     setIsFormOpen(true);
@@ -82,6 +88,14 @@ export function ContactsPage() {
   function closeForm() {
     if (!saving) setIsFormOpen(false);
   }
+
+  // "Voltar" do Android com o formulário aberto não sai da tela nem perde o rascunho.
+  const backGuard = useFormBackGuard({
+    open: isFormOpen,
+    dirty: isFormDirty(initialForm, form),
+    busy: saving,
+    onClose: closeForm,
+  });
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -241,7 +255,7 @@ export function ContactsPage() {
               aria-modal="true"
               aria-labelledby="contact-form-title"
               tabIndex={-1}
-              className="w-full rounded-t-2xl border border-border bg-card p-6 shadow-xl sm:max-w-md sm:rounded-2xl"
+              className="max-h-folha w-full overflow-y-auto rounded-t-2xl border border-border bg-card p-6 shadow-xl sm:max-w-md sm:rounded-2xl"
             >
               <div className="mb-5 flex items-center justify-between">
                 <h2 id="contact-form-title" className="text-xl font-bold tracking-tight text-foreground">
@@ -259,6 +273,9 @@ export function ContactsPage() {
                 </Button>
               </div>
 
+              {backGuard.confirmDiscard && (
+                <DiscardPrompt onKeepEditing={backGuard.keepEditing} onDiscard={backGuard.discard} />
+              )}
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="space-y-1.5">
                   <label htmlFor="contact-nome" className="block text-sm font-medium text-foreground">

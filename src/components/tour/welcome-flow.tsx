@@ -66,7 +66,7 @@ export function WelcomeFlow({ onDone }: { onDone: (showTips: boolean) => void })
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="motion-success max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-border bg-card p-6 text-card-foreground shadow-2xl outline-none sm:rounded-3xl pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+        className="motion-success max-h-folha-92 w-full max-w-md overflow-y-auto rounded-t-3xl border border-border bg-card p-6 text-card-foreground shadow-2xl outline-none sm:rounded-3xl pb-[max(1.5rem,env(safe-area-inset-bottom))]"
       >
         <div className="flex items-center justify-between">
           <div className="flex gap-1.5" aria-hidden="true">

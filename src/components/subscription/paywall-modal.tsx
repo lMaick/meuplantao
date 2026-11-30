@@ -77,7 +77,7 @@ export function PaywallModal({ open, onClose }: PaywallModalProps) {
         className={cn(
           "paywall-enter w-full max-w-md rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-2xl",
           "animate-in fade-in slide-in-from-bottom-4 zoom-in-[0.98] duration-300 motion-reduce:animate-none",
-          "max-h-[90dvh] overflow-y-auto pb-[max(1.5rem,env(safe-area-inset-bottom))]",
+          "max-h-folha overflow-y-auto pb-[max(1.5rem,env(safe-area-inset-bottom))]",
         )}
       >
         <div className="flex items-start justify-between gap-3">

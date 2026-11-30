@@ -9,6 +9,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { CardSkeleton } from "@/components/ui/skeletons";
 import { listContacts, type Contact } from "@/lib/contacts";
 import { createPlace, listPlaces, removePlace, updatePlace, type Place } from "@/lib/places";
+import { isFormDirty, useFormBackGuard } from "@/lib/forms/use-form-back-guard";
+import { DiscardPrompt } from "@/components/ui/discard-prompt";
 
 const emptyForm = { nome: "", endereco: "", valorPadrao: "", prazoDias: "", responsavelContactId: "" };
 
@@ -43,6 +45,7 @@ export default function PlacesPage() {
   const [places, setPlaces] = useState<Place[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [form, setForm] = useState(emptyForm);
+  const [initialForm, setInitialForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -84,13 +87,14 @@ export default function PlacesPage() {
   function startCreate() {
     setEditingId(null);
     setForm(emptyForm);
+    setInitialForm(emptyForm);
     setError("");
     setOpen(true);
   }
 
   function startEdit(place: Place) {
     setEditingId(place.id);
-    setForm({
+    const editForm = {
       nome: place.nome,
       endereco: place.endereco ?? "",
       valorPadrao: place.valor_padrao === null || place.valor_padrao === undefined ? "" : String(place.valor_padrao),
@@ -99,7 +103,9 @@ export default function PlacesPage() {
           ? ""
           : String(place.prazo_recebimento_dias),
       responsavelContactId: place.responsavel_contact_id ?? "",
-    });
+    };
+    setForm(editForm);
+    setInitialForm(editForm);
     setError("");
     setOpen(true);
   }
@@ -107,6 +113,14 @@ export default function PlacesPage() {
   function closeForm() {
     if (!saving) setOpen(false);
   }
+
+  // "Voltar" do Android com o formulário aberto não sai da tela nem perde o rascunho.
+  const backGuard = useFormBackGuard({
+    open,
+    dirty: isFormDirty(initialForm, form),
+    busy: saving,
+    onClose: closeForm,
+  });
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -277,7 +291,7 @@ export default function PlacesPage() {
             aria-modal="true"
             aria-labelledby="place-form-title"
             tabIndex={-1}
-            className="max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl border border-border bg-card p-6 shadow-xl sm:max-w-md sm:rounded-2xl"
+            className="max-h-folha w-full overflow-y-auto rounded-t-2xl border border-border bg-card p-6 shadow-xl sm:max-w-md sm:rounded-2xl"
           >
             <div className="mb-5 flex items-center justify-between">
               <h2 id="place-form-title" className="text-xl font-bold tracking-tight text-foreground">
@@ -293,6 +307,9 @@ export default function PlacesPage() {
                 <X className="size-5" />
               </Button>
             </div>
+            {backGuard.confirmDiscard && (
+              <DiscardPrompt onKeepEditing={backGuard.keepEditing} onDiscard={backGuard.discard} />
+            )}
             <form onSubmit={submit} className="space-y-4">
               <div className="space-y-1.5">
                 <label htmlFor="place-nome" className="block text-sm font-medium text-foreground">
