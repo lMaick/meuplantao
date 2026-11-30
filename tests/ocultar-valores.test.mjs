@@ -78,9 +78,7 @@ test("o botão não foi encaixado em nenhuma tela ainda", () => {
 });
 
 const marked = [
-  "src/components/dashboard/dashboard.tsx",
   "src/components/dashboard/dashboard-alerts.tsx",
-  "src/components/dashboard/next-shift-card.tsx",
   "src/components/payments/payments-page.tsx",
   "src/app/historico/history-view.tsx",
   "src/app/calendario/plantao/[id]/page.tsx",

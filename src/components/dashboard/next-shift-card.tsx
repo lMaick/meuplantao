@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ArrowRight, CalendarClock, Clock3, MapPin, Moon, Sun, WalletCards } from "lucide-react";
-import { cn } from "cn";
 import type { Shift } from "@/lib/shifts";
 import { formatHours, relativeDayLabel, shiftDurationHours } from "@/lib/dashboard/next-shift";
 
@@ -30,9 +29,9 @@ export function NextShiftCard({
   const rawValue = shift.valor_previsto as number | null | undefined;
   const value = rawValue === null || rawValue === undefined ? null : Number(rawValue);
 
-  const facts: { icon: typeof Clock3; label: string; value: string; sensitive?: boolean }[] = [
+  const facts: { icon: typeof Clock3; label: string; value: string }[] = [
     { icon: Clock3, label: "Duração", value: formatHours(hours) },
-    { icon: WalletCards, label: "Valor", value: value === null ? "Sem valor" : money.format(value), sensitive: value !== null },
+    { icon: WalletCards, label: "Valor", value: value === null ? "Sem valor" : money.format(value) },
   ];
 
   return (
@@ -60,12 +59,12 @@ export function NextShiftCard({
       </p>
 
       <dl className="mt-4 grid grid-cols-2 gap-2 sm:max-w-md sm:gap-3">
-        {facts.map(({ icon: Icon, label, value: factValue, sensitive }) => (
+        {facts.map(({ icon: Icon, label, value: factValue }) => (
           <div key={label} className="flex min-w-0 items-center gap-3 rounded-xl bg-black/15 px-3.5 py-2.5 ring-1 ring-white/15">
             <Icon className="hidden size-5 shrink-0 text-white/90 sm:block" aria-hidden="true" />
             <div className="flex min-w-0 flex-col">
               <dt className="order-2 truncate text-[0.68rem] font-semibold uppercase tracking-wide text-white/90">{label}</dt>
-              <dd className={cn("order-1 truncate text-base font-bold", sensitive && "valor-sensivel")}>{factValue}</dd>
+              <dd className="order-1 truncate text-base font-bold">{factValue}</dd>
             </div>
           </div>
         ))}
