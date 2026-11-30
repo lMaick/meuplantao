@@ -40,6 +40,7 @@ import { DashboardAlerts } from "@/components/dashboard/dashboard-alerts";
 import { PendingConfirmation } from "@/components/dashboard/pending-confirmation";
 import { NextShiftCard } from "@/components/dashboard/next-shift-card";
 import { WeekStrip } from "@/components/dashboard/week-strip";
+import { WellnessCard } from "@/components/dashboard/wellness-card";
 import { findNextShift } from "@/lib/dashboard/next-shift";
 import { DashboardGuide } from "@/components/tour/dashboard-guide";
 import { cn } from "cn";
@@ -350,6 +351,12 @@ export function Dashboard() {
           places={places}
           todayIso={bahiaDate()}
           onSaved={(saved) => void handleShiftSaved(saved)}
+        />
+
+        <WellnessCard
+          shifts={shifts.filter((shift) => matchesPlace(shift.place_id, placeId))}
+          todayIso={data.today}
+          placeFiltered={placeId !== ALL_PLACES}
         />
 
         <FinanceFilters
