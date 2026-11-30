@@ -213,3 +213,22 @@
 html[data-twa="true"] [data-twa-hide="true"] {
   display: none !important;
 }
+
+/* Folhas e janelas (formulários, assinatura, boas-vindas).
+   Altura máxima em dvh (acompanha a barra do navegador) com reserva em vh
+   para Chrome < 108, que não conhece dvh: sem a reserva o formulário ficava
+   mais alto que a tela, com o topo escondido e sem rolar.
+   overscroll-behavior: contain evita que puxar para baixo dentro da janela
+   recarregue a página (e feche o formulário). */
+.max-h-folha {
+  max-height: 90vh;
+  overscroll-behavior: contain;
+}
+.max-h-folha-92 {
+  max-height: 92vh;
+  overscroll-behavior: contain;
+}
+@supports (height: 1dvh) {
+  .max-h-folha { max-height: 90dvh; }
+  .max-h-folha-92 { max-height: 92dvh; }
+}
