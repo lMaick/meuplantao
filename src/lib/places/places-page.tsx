@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { CardSkeleton } from "@/components/ui/skeletons";
 import { listContacts, type Contact } from "@/lib/contacts";
 import { createPlace, listPlaces, removePlace, updatePlace, type Place } from "@/lib/places";
+import { getCachedResource } from "@/lib/cache/data-cache";
 import { isFormDirty, useFormBackGuard } from "@/lib/forms/use-form-back-guard";
 import { DiscardPrompt } from "@/components/ui/discard-prompt";
 
@@ -42,36 +43,45 @@ function parseDefaults(form: typeof emptyForm):
 }
 
 export default function PlacesPage() {
-  const [places, setPlaces] = useState<Place[]>([]);
-  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [initialCache] = useState(() => {
+    const p = getCachedResource<Place[]>("places");
+    const c = getCachedResource<Contact[]>("contacts");
+    return { p, c, ready: p !== null };
+  });
+  const [places, setPlaces] = useState<Place[]>(initialCache.p ?? []);
+  const [contacts, setContacts] = useState<Contact[]>(initialCache.c ?? []);
   const [form, setForm] = useState(emptyForm);
   const [initialForm, setInitialForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialCache.ready);
   const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  function refresh() {
-    setLoading(true);
+  function refresh({ background = false, force = false }: { background?: boolean; force?: boolean } = {}) {
+    if (!background) setLoading(true);
     setLoadError(false);
-    return listPlaces()
+    return listPlaces({ force })
       .then((result) => {
         setPlaces(result);
         setError("");
       })
       .catch(() => {
-        setLoadError(true);
-        setError("Não foi possível carregar os locais. Tente novamente.");
+        if (!background) {
+          setLoadError(true);
+          setError("Não foi possível carregar os locais. Tente novamente.");
+        }
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!background) setLoading(false);
+      });
   }
 
   useEffect(() => {
     let active = true;
     void Promise.resolve().then(() => {
-      if (active) void refresh();
+      if (active) void refresh({ background: initialCache.ready });
     });
     // Contatos só alimentam o select opcional; falha aqui não bloqueia a tela.
     void listContacts()
@@ -82,7 +92,7 @@ export default function PlacesPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialCache.ready]);
 
   function startCreate() {
     setEditingId(null);
@@ -147,7 +157,7 @@ export default function PlacesPage() {
       if (editingId) await updatePlace(editingId, input);
       else await createPlace(input);
       setOpen(false);
-      await refresh();
+      await refresh({ background: true });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível salvar o local.");
     } finally {
@@ -159,7 +169,7 @@ export default function PlacesPage() {
     if (!window.confirm(`Excluir “${place.nome}”?`)) return;
     try {
       await removePlace(place.id);
-      await refresh();
+      await refresh({ background: true });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível excluir o local.");
     }
@@ -203,7 +213,7 @@ export default function PlacesPage() {
       ) : loadError ? (
         <div className="rounded-2xl border border-border/80 bg-card p-8 text-center space-y-4">
           <p className="text-sm text-muted-foreground">{error}</p>
-          <Button onClick={() => void refresh()} variant="outline" className="min-h-[44px] rounded-xl">
+          <Button onClick={() => void refresh({ force: true })} variant="outline" className="min-h-[44px] rounded-xl">
             Tentar novamente
           </Button>
         </div>

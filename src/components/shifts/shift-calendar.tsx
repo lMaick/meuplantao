@@ -41,6 +41,7 @@ import { useHolidayPrefs } from "@/lib/preferences/use-preferences";
 import { UFS } from "@/lib/preferences/holiday-prefs";
 import { buildRecentPresets, matchesPreset, type ShiftPreset } from "@/lib/shifts/recent-presets";
 import { createShiftTemplate, listShiftTemplates, templateColors, type TemplateColor, type ShiftTemplate } from "@/lib/shifts/templates";
+import { getCachedResource } from "@/lib/cache/data-cache";
 import { PageTour } from "@/components/tour/page-tour";
 import { TOURS } from "@/lib/tour/steps";
 
@@ -146,8 +147,28 @@ export function ShiftCalendar({
   const [shifts, setShifts] = useState(initialShifts);
   // Locais criados dentro do formulário entram aqui sem recarregar a página.
   const [places, setPlaces] = useState(initialPlaces);
-  const [templates, setTemplates] = useState<ShiftTemplate[]>([]);
-  const [templateState, setTemplateState] = useState<"loading" | "ready" | "error">("loading");
+  const syncedPropsRef = useRef(false);
+  useEffect(() => {
+    if (!syncedPropsRef.current) {
+      syncedPropsRef.current = true;
+      return;
+    }
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      setShifts(initialShifts);
+      setPlaces(initialPlaces);
+    });
+    return () => {
+      active = false;
+    };
+  }, [initialShifts, initialPlaces]);
+
+  const [initialTemplates] = useState(() => getCachedResource<ShiftTemplate[]>("shift_templates"));
+  const [templates, setTemplates] = useState<ShiftTemplate[]>(initialTemplates ?? []);
+  const [templateState, setTemplateState] = useState<"loading" | "ready" | "error">(
+    initialTemplates !== null ? "ready" : "loading"
+  );
   useEffect(() => {
     let active = true;
     void listShiftTemplates().then((items) => {
@@ -155,12 +176,14 @@ export function ShiftCalendar({
         setTemplates(items);
         setTemplateState("ready");
       }
-    }).catch(() => { if (active) setTemplateState("error"); });
+    }).catch(() => {
+      if (active && initialTemplates === null) setTemplateState("error");
+    });
     return () => { active = false; };
-  }, []);
+  }, [initialTemplates]);
   const templateById = useMemo(() => new Map(templates.map((item) => [item.id, item])), [templates]);
-  const [contacts, setContacts] = useState<Contact[]>([]);
-  const [obligations, setObligations] = useState<Obligation[]>([]);
+  const [contacts, setContacts] = useState<Contact[]>(() => getCachedResource<Contact[]>("contacts") ?? []);
+  const [obligations, setObligations] = useState<Obligation[]>(() => getCachedResource<Obligation[]>("obligations") ?? []);
   const [filter, setFilter] = useState<ShiftStatus | "todos">("todos");
   const [editing, setEditing] = useState<Shift | null | false>(
     initialOpen || query.get("novo") === "1" ? null : false
