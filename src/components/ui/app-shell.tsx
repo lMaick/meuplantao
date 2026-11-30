@@ -398,12 +398,30 @@ function AppShellInner({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      {/* Mobile Bottom Navigation Bar (z-30) */}
+      {/* Mobile Bottom Navigation Bar (z-30): 2 abas, "+" grande no meio, 2 abas */}
       <nav
         className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(4.25rem+env(safe-area-inset-bottom,0px))] grid-cols-5 border-t border-border/80 bg-background/95 px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_-1px_3px_rgba(0,0,0,0.05)] backdrop-blur-md lg:hidden"
         aria-label="Navegação móvel"
       >
-        {primary.map(({ href, short, icon: Icon, tour }) => {
+        {[primary[0], primary[1], null, primary[2], primary[3]].map((item) => {
+          if (item === null) {
+            return (
+              <Link
+                key="novo"
+                href="/calendario?novo=1"
+                onClick={handleNewShift}
+                data-tour="nav-novo"
+                aria-label={blocked ? (isTwa ? "Novo plantão (modo leitura)" : "Novo plantão (assinatura necessária)") : "Cadastrar novo plantão"}
+                className="group relative flex h-full min-h-[44px] w-full flex-col items-center justify-start select-none touch-manipulation"
+              >
+                <span className="-mt-6 grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-500 text-white shadow-lg shadow-emerald-700/30 ring-4 ring-background transition-transform group-active:scale-90">
+                  <Plus className="size-7 stroke-[2.5]" aria-hidden="true" />
+                </span>
+                <span className="sr-only">Novo Plantão</span>
+              </Link>
+            );
+          }
+          const { href, short, icon: Icon, tour } = item;
           const isActive = active(href);
           return (
             <Link
@@ -420,8 +438,8 @@ function AppShellInner({ children }: { children: ReactNode }) {
             >
               <div
                 className={cn(
-                  "grid size-7 place-items-center rounded-full transition-transform group-active:scale-90",
-                  isActive && "bg-primary/15 ring-1 ring-primary/30"
+                  "grid h-7 w-12 place-items-center rounded-full transition-transform group-active:scale-90",
+                  isActive && "bg-primary/15"
                 )}
               >
                 <Icon
@@ -437,22 +455,6 @@ function AppShellInner({ children }: { children: ReactNode }) {
             </Link>
           );
         })}
-
-        {/* 5th Navigation Item: Novo Plantão Quick Action */}
-        <Link
-          href="/calendario?novo=1"
-          onClick={handleNewShift}
-          data-tour="nav-novo"
-          aria-label={blocked ? (isTwa ? "Novo plantão (modo leitura)" : "Novo plantão (assinatura necessária)") : "Cadastrar novo plantão"}
-          className="group flex h-full min-h-[44px] w-full flex-col items-center justify-center select-none py-1 px-0.5 text-center touch-manipulation transition-colors"
-        >
-          <span className="grid size-7 place-items-center rounded-full bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-md shadow-emerald-500/25 transition-transform group-active:scale-90">
-            <Plus className="size-4 stroke-[2.5]" />
-          </span>
-          <span className="mt-0.5 max-w-full truncate text-[0.65rem] font-semibold text-primary leading-none tracking-tight">
-            Novo Plantão
-          </span>
-        </Link>
       </nav>
       {/* MAI-126: botão acessível alternativo + Paywall global reativo */}
       <button

@@ -59,3 +59,12 @@ describe("Topo do app no celular: saudação, diamante da assinatura e menu", ()
     assert.match(diamond, /role="dialog"/);
   });
 });
+
+test("barra de baixo: Início, Agenda, '+' grande no meio, Receber e Histórico", () => {
+  const shell = read("src/components/ui/app-shell.tsx");
+  const nav = shell.match(/aria-label="Navegação móvel"[\s\S]*?<\/nav>/)?.[0] ?? "";
+  assert.match(nav, /\[primary\[0\], primary\[1\], null, primary\[2\], primary\[3\]\]/);
+  assert.match(nav, /-mt-6 grid size-14 place-items-center rounded-2xl bg-gradient-to-br/);
+  assert.match(nav, /data-tour="nav-novo"/);
+  assert.match(nav, /onClick=\{handleNewShift\}/, "o '+' respeita o paywall/modo leitura");
+});
