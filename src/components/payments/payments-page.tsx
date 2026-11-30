@@ -842,7 +842,7 @@ export default function PaymentsPage() {
                   key={obligation.id}
                   className={`flex flex-col justify-between rounded-2xl border bg-card p-5 shadow-xs transition-all hover:shadow-sm ${
                     overdue
-                      ? "border-destructive/40 bg-destructive/[0.02]"
+                      ? "border-destructive/40 bg-destructive/5"
                       : isPaid
                       ? "border-border/60 bg-muted/20"
                       : "border-border/80"
