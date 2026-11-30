@@ -1,17 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Building2,
   Calendar,
   Clock3,
+  Check,
   CreditCard,
   Pencil,
   Trash2,
   User,
   AlertCircle,
+  CheckCircle2,
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { CardSkeleton } from "@/components/ui/skeletons";
@@ -19,7 +22,11 @@ import { Badge, FinancialStatusBadge, Card } from "@/components/ui/primitives";
 import { getShift, saveShiftWithObligation, type Shift } from "@/lib/shifts";
 import { financialAmounts, isOverdue, listObligations, type Obligation } from "@/lib/obligations";
 import { listPayments, removePayment, type Payment } from "@/lib/payments";
-import { listPlaces } from "@/lib/places";
+import { listPlaces, type Place } from "@/lib/places";
+import { resolveRealizedDefaults } from "@/lib/shifts/place-defaults";
+import { PaywallModal } from "@/components/subscription";
+import { canCreateShift, useSubscription } from "@/lib/subscription";
+import { useIsTwa } from "@/lib/twa/use-is-twa";
 import { listContacts } from "@/lib/contacts";
 import { cn } from "cn";
 
@@ -32,6 +39,8 @@ type Detail = {
   obligation: Obligation | null;
   payments: Payment[];
   place: string;
+  /** Local completo (com valor e prazo padrão), para sugerir os dados do plantão realizado. */
+  placeData: Place | null;
   responsible: string;
 };
 
@@ -41,6 +50,13 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
   const [id, setId] = useState("");
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
+  const [notice, setNotice] = useState("");
+  const [paywallOpen, setPaywallOpen] = useState(false);
+  const router = useRouter();
+  const isTwa = useIsTwa();
+  const { trial } = useSubscription();
+  // Trava síncrona: `busy` só muda no próximo render, e dois toques seguidos passariam.
+  const confirmingRef = useRef(false);
 
   async function load(shiftId: string) {
     setState("loading");
@@ -62,6 +78,7 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
         obligation: o,
         payments: o ? ps.filter((x) => x.obligation_id === o.id) : [],
         place: places.find((x) => x.id === shift.place_id)?.nome ?? "Local não encontrado",
+        placeData: places.find((x) => x.id === shift.place_id) ?? null,
         responsible: o?.responsavel_place_id
           ? places.find((x) => x.id === o.responsavel_place_id)?.nome ?? "Local não encontrado"
           : contacts.find((x) => x.id === o?.responsavel_contact_id)?.nome ??
@@ -84,12 +101,62 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
     if (!confirm(`Deseja cancelar o pagamento de ${brl.format(Number(payment.valor))}?`)) return;
     setBusy(payment.id);
     setMessage("");
+    setNotice("");
     try {
       await removePayment(payment.id);
       await load(id);
     } catch {
       setMessage("Não foi possível cancelar o pagamento. Tente novamente.");
     } finally {
+      setBusy("");
+    }
+  }
+
+  // Mesmas regras do cartão "Esses plantões aconteceram?" do Início.
+  async function confirmShiftAction() {
+    if (!detail || detail.shift.status !== "agendado" || confirmingRef.current) return;
+    if (trial && !canCreateShift(trial)) {
+      if (isTwa) setPaywallOpen(true);
+      else router.push("/assinatura");
+      return;
+    }
+    const { shift: current, placeData } = detail;
+    const editUrl = `/calendario?editar=${current.id}`;
+    if (!placeData) {
+      router.push(editUrl);
+      return;
+    }
+    const defaults = resolveRealizedDefaults(current, placeData);
+    const valor = defaults.valor === null ? null : Number(defaults.valor);
+    if (!defaults.completo || valor === null || !Number.isFinite(valor) || valor <= 0) {
+      // Falta valor ou prazo (ou o valor é zero): o formulário completo confirma.
+      router.push(editUrl);
+      return;
+    }
+    confirmingRef.current = true;
+    setBusy("confirm_shift");
+    setMessage("");
+    setNotice("");
+    try {
+      await saveShiftWithObligation(current.id, {
+        place_id: current.place_id,
+        data: current.data,
+        hora_inicio: current.hora_inicio,
+        hora_fim: current.hora_fim,
+        valor_previsto: valor,
+        status: "realizado",
+        data_prevista: defaults.dataPrevista,
+        responsavel_place_id: defaults.responsavelTipo === "local" ? defaults.responsavelId : null,
+        responsavel_contact_id: defaults.responsavelTipo === "contato" ? defaults.responsavelId : null,
+        idempotency_key: null,
+      });
+      await load(id);
+      // Sem o valor no texto: a mensagem não pode vazar com "Ocultar valores" ligado.
+      setNotice("Plantão confirmado como realizado. O valor já entrou nos seus recebimentos.");
+    } catch {
+      setMessage("Não foi possível confirmar o plantão. Tente novamente.");
+    } finally {
+      confirmingRef.current = false;
       setBusy("");
     }
   }
@@ -103,6 +170,7 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
     if (!confirm("Tem certeza que deseja cancelar este plantão?")) return;
     setBusy("cancel_shift");
     setMessage("");
+    setNotice("");
     try {
       await saveShiftWithObligation(detail.shift.id, {
         place_id: detail.shift.place_id,
@@ -235,6 +303,19 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
               <Pencil className="size-4" />
               <span>Editar plantão</span>
             </Link>
+            {shift.status === "agendado" && (
+              <Button
+                type="button"
+                variant="default"
+                size="default"
+                disabled={busy !== ""}
+                onClick={() => void confirmShiftAction()}
+                className="min-h-[44px] w-full font-semibold sm:w-auto"
+              >
+                <Check className="size-4" />
+                <span>{busy === "confirm_shift" ? "Confirmando..." : "Confirmar plantão realizado"}</span>
+              </Button>
+            )}
             {shift.status !== "cancelado" && (
               <Button
                 variant="ghost"
@@ -250,6 +331,16 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
           </div>
         </div>
       </header>
+
+      {notice && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 p-4 text-sm text-foreground"
+        >
+          <CheckCircle2 className="size-4 shrink-0 text-primary" aria-hidden="true" />
+          <span>{notice}</span>
+        </div>
+      )}
 
       {message && (
         <div role="alert" className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
@@ -424,6 +515,7 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
           </div>
         </Card>
       )}
+      <PaywallModal open={paywallOpen} onClose={() => setPaywallOpen(false)} />
     </main>
   );
 }
