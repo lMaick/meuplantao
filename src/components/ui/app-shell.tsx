@@ -18,7 +18,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { cn } from "cn";
@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { LogoutButton } from "@/lib/auth/logout-button";
 import { useFocusTrap } from "@/lib/accessibility/use-focus-trap";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
-import { TrialBadge, TrialBadgeMobile, PaywallModal } from "@/components/subscription";
+import { TrialBadge, SubscriptionDiamond, PaywallModal } from "@/components/subscription";
 import { SubscriptionProvider, useSubscription, canCreateShift } from "@/lib/subscription";
 import { useIsTwa } from "@/lib/twa/use-is-twa";
 
@@ -87,6 +87,46 @@ function BrandLogo({
         {showStatus && (
           <span className="size-1.5 shrink-0 rounded-full bg-emerald-500 inline-block animate-pulse" />
         )}
+      </span>
+    </span>
+  );
+}
+
+/** "Bom dia" / "Boa tarde" / "Boa noite" pelo relógio do aparelho. */
+export function greetingFor(date: Date): string {
+  const hour = date.getHours();
+  if (hour < 5) return "Boa noite";
+  if (hour < 12) return "Bom dia";
+  if (hour < 18) return "Boa tarde";
+  return "Boa noite";
+}
+
+/** "Dom, 29 de novembro" */
+export function headerDateLabel(date: Date): string {
+  const weekday = new Intl.DateTimeFormat("pt-BR", { weekday: "short" }).format(date).replace(".", "");
+  const rest = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long" }).format(date);
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${rest}`;
+}
+
+const subscribeMinute = (onChange: () => void) => {
+  const id = setInterval(onChange, 60_000);
+  return () => clearInterval(id);
+};
+const minuteSnapshot = () => Math.floor(Date.now() / 60_000);
+const serverMinuteSnapshot = () => null;
+
+/**
+ * Saudação e data do topo no celular. No servidor não há relógio do aparelho:
+ * renderiza vazio e preenche no cliente (sem erro de hidratação).
+ */
+function HeaderGreeting() {
+  const minute = useSyncExternalStore(subscribeMinute, minuteSnapshot, serverMinuteSnapshot);
+  const now = minute === null ? null : new Date(minute * 60_000);
+  return (
+    <span className="flex min-w-0 flex-col leading-tight">
+      <span className="truncate text-xs font-medium text-muted-foreground">{now ? greetingFor(now) : " "}</span>
+      <span className="truncate text-[1.05rem] font-bold tracking-tight text-foreground">
+        {now ? headerDateLabel(now) : "MeuPlantão"}
       </span>
     </span>
   );
@@ -249,26 +289,37 @@ function AppShellInner({ children }: { children: ReactNode }) {
         </nav>
       </aside>
 
-      {/* Mobile Top Header (z-20) */}
-      <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border/80 bg-background/95 px-4 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md lg:hidden">
+      {/* Mobile Top Header (z-20): saudação + data, assinatura (diamante) e menu */}
+      <header className="sticky top-0 z-20 flex h-[4.25rem] items-center justify-between gap-3 border-b border-border/60 bg-background/95 px-4 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md lg:hidden">
         <Link
           href="/dashboard"
-          className="flex min-h-[44px] min-w-0 items-center gap-2.5 font-bold tracking-tight text-foreground group"
+          aria-label="MeuPlantão, ir para o início"
+          className="flex min-h-[44px] min-w-0 items-center gap-2.5 text-foreground"
         >
-          <BrandLogo priority />
+          <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-xl bg-white shadow-md shadow-emerald-500/20 ring-1 ring-border/60">
+            <Image
+              src={BRAND_LOGO_SRC}
+              alt=""
+              width={36}
+              height={36}
+              sizes="36px"
+              className="size-9 object-contain"
+              priority
+            />
+          </span>
+          <HeaderGreeting />
         </Link>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <TrialBadgeMobile />
-          <ThemeToggle compact />
+        <div className="flex shrink-0 items-center gap-2">
+          <SubscriptionDiamond />
           <Button
-          size="icon"
-          variant="ghost"
-          aria-label="Abrir menu de opções"
-          data-tour="nav-menu"
-          className="size-11 min-h-[44px] min-w-[44px] rounded-xl text-foreground hover:bg-muted active:bg-muted/80"
-          onClick={() => setDrawerOpen(true)}
-        >
-          <Menu className="size-6" />
+            size="icon"
+            variant="ghost"
+            aria-label="Abrir menu de opções"
+            data-tour="nav-menu"
+            className="size-11 min-h-[44px] min-w-[44px] rounded-xl border border-border bg-background text-foreground hover:bg-muted active:bg-muted/80"
+            onClick={() => setDrawerOpen(true)}
+          >
+            <Menu className="size-5" />
           </Button>
         </div>
       </header>
@@ -326,6 +377,10 @@ function AppShellInner({ children }: { children: ReactNode }) {
               ))}
 
               <div className="mt-auto border-t border-border/80 pt-4">
+                <div className="mb-2 flex min-h-[44px] items-center justify-between gap-3 px-3.5 text-sm font-medium text-muted-foreground">
+                  <span>Modo escuro</span>
+                  <ThemeToggle compact />
+                </div>
                 <div className="flex items-center gap-3 px-2 py-1 text-sm text-muted-foreground">
                   <LogOut className="size-5 shrink-0" />
                   <div className="flex-1 [&_button]:min-h-[44px] [&_button]:w-full [&_button]:justify-center">

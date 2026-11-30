@@ -180,7 +180,7 @@ describe("MAI-118: Subscription & 30-Day Trial System", () => {
   });
 
   describe("2. AppShell Integration & Component Contracts", () => {
-    test("AppShell imports and mounts TrialBadge and TrialBadgeMobile", () => {
+    test("AppShell imports and mounts TrialBadge (desktop) and SubscriptionDiamond (mobile header)", () => {
       const appShellSource = fs.readFileSync(
         path.join(ROOT, "src/components/ui/app-shell.tsx"),
         "utf8"
@@ -198,8 +198,8 @@ describe("MAI-118: Subscription & 30-Day Trial System", () => {
       );
       assert.match(
         appShellSource,
-        /<TrialBadgeMobile\s*\/>/,
-        "app-shell.tsx mobile top header must render TrialBadgeMobile"
+        /<header[\s\S]*?<SubscriptionDiamond\s*\/>[\s\S]*?<\/header>/,
+        "app-shell.tsx mobile top header must render SubscriptionDiamond"
       );
     });
 

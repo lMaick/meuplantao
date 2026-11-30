@@ -34,7 +34,9 @@ interface SubscriptionCardProps {
 
 export function SubscriptionCard({ className, payment, paymentId }: SubscriptionCardProps) {
   const isTwa = useIsTwa();
-  const { trial, isLoading, refresh } = useSubscription();
+  const { trial, isLoading: isSubscriptionLoading, isUnconfirmed, refresh } = useSubscription();
+  // Falha de leitura mostra "carregando", nunca um teste grátis inventado.
+  const isLoading = isSubscriptionLoading || isUnconfirmed;
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);

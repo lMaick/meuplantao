@@ -12,9 +12,10 @@ import { useIsTwa } from "@/lib/twa/use-is-twa";
  */
 export function TrialBadge({ className }: { className?: string }) {
   const isTwa = useIsTwa();
-  const { trial, isLoading } = useSubscription();
+  const { trial, isLoading, isUnconfirmed } = useSubscription();
 
-  if (isLoading) {
+  // Fallback de falha de leitura (isUnconfirmed) nunca vira "dias de teste".
+  if (isLoading || isUnconfirmed) {
     return (
       <div className={cn("w-full px-1 py-1", className)}>
         <div className="h-7 w-full animate-pulse rounded-full bg-muted/60" />
@@ -128,9 +129,9 @@ export function TrialBadge({ className }: { className?: string }) {
  */
 export function TrialBadgeMobile({ className }: { className?: string }) {
   const isTwa = useIsTwa();
-  const { trial, isLoading } = useSubscription();
+  const { trial, isLoading, isUnconfirmed } = useSubscription();
 
-  if (isLoading) {
+  if (isLoading || isUnconfirmed) {
     return (
       <div className={cn("flex items-center pr-1", className)}>
         <div className="h-7 w-16 animate-pulse rounded-full bg-muted/60" />

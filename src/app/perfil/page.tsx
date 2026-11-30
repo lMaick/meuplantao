@@ -14,7 +14,9 @@ import { cn } from "cn";
 export default function ProfilePage() {
   const router = useRouter();
   const isTwa = useIsTwa();
-  const { trial, isLoading } = useSubscription();
+  const { trial, isLoading: isSubscriptionLoading, isUnconfirmed } = useSubscription();
+  // Falha de leitura mostra "carregando", nunca um teste grátis inventado.
+  const isLoading = isSubscriptionLoading || isUnconfirmed;
   const [email, setEmail] = useState("");
   useEffect(() => { void createClient().auth.getUser().then(({ data }) => setEmail(data.user?.email ?? "")); }, []);
   async function signOut() { await createClient().auth.signOut({ scope: "local" }); router.replace("/login"); }
