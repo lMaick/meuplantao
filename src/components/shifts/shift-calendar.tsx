@@ -1230,7 +1230,10 @@ function Form({
                 {!addingPlace && (
                   <button
                     type="button"
-                    onClick={() => setAddingPlace(true)}
+                    onClick={() => {
+                      setCreatingTemplate(false);
+                      setAddingPlace(true);
+                    }}
                     className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer touch-manipulation items-center rounded-lg px-2 text-sm font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     + Novo local
