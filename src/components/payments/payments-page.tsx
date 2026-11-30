@@ -449,7 +449,7 @@ export default function PaymentsPage() {
               <WalletCards className="size-4.5" />
             </span>
           </div>
-          <p className="mt-3 text-2xl font-bold font-mono tracking-tight text-foreground">{money.format(totals.expected)}</p>
+          <p className="valor-sensivel mt-3 text-2xl font-bold font-mono tracking-tight text-foreground">{money.format(totals.expected)}</p>
           <p className="mt-1 text-xs text-muted-foreground">
             {rows.length} {rows.length === 1 ? "plantão realizado" : "plantões realizados"}
           </p>
@@ -463,7 +463,7 @@ export default function PaymentsPage() {
               <ArrowDownToLine className="size-4.5" />
             </span>
           </div>
-          <p className="mt-3 text-2xl font-bold font-mono tracking-tight text-emerald-600 dark:text-emerald-400">
+          <p className="valor-sensivel mt-3 text-2xl font-bold font-mono tracking-tight text-emerald-600 dark:text-emerald-400">
             {money.format(totals.received)}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -479,7 +479,7 @@ export default function PaymentsPage() {
               <CircleAlert className="size-4.5" />
             </span>
           </div>
-          <p className={cn("mt-3 text-2xl font-bold font-mono tracking-tight", totals.balance > 0 ? "text-amber-600 dark:text-amber-400" : "text-foreground")}>
+          <p className={cn("valor-sensivel mt-3 text-2xl font-bold font-mono tracking-tight", totals.balance > 0 ? "text-amber-600 dark:text-amber-400" : "text-foreground")}>
             {money.format(totals.balance)}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -723,11 +723,11 @@ export default function PaymentsPage() {
                       </div>
                       <div>
                         <dt className="text-xs text-muted-foreground">Devido</dt>
-                        <dd className="mt-0.5 font-semibold font-mono text-xs sm:text-sm text-foreground">{money.format(expected)}</dd>
+                        <dd className="valor-sensivel mt-0.5 font-semibold font-mono text-xs sm:text-sm text-foreground">{money.format(expected)}</dd>
                       </div>
                       <div>
                         <dt className="text-xs text-muted-foreground">Recebido</dt>
-                        <dd className="mt-0.5 font-semibold font-mono text-xs sm:text-sm text-emerald-600 dark:text-emerald-400">
+                        <dd className="valor-sensivel mt-0.5 font-semibold font-mono text-xs sm:text-sm text-emerald-600 dark:text-emerald-400">
                           {money.format(received)}
                         </dd>
                       </div>
@@ -738,7 +738,7 @@ export default function PaymentsPage() {
                       <div>
                         <p className="text-xs text-muted-foreground">Saldo restante</p>
                         <p
-                          className={`text-lg font-bold font-mono tracking-tight ${
+                          className={`valor-sensivel text-lg font-bold font-mono tracking-tight ${
                             isPaid
                               ? "text-muted-foreground"
                               : overdue
@@ -786,7 +786,7 @@ export default function PaymentsPage() {
                               className="flex items-center justify-between rounded-lg bg-background px-3 py-1.5 text-xs text-muted-foreground"
                             >
                               <span>
-                                {money.format(Number(payment.valor))} em {formatDate(payment.data_pagamento)}
+                                <span className="valor-sensivel">{money.format(Number(payment.valor))}</span> em {formatDate(payment.data_pagamento)}
                               </span>
                               <Button
                                 type="button"
@@ -811,7 +811,7 @@ export default function PaymentsPage() {
                         onClick={() => openPaymentModal(row)}
                       >
                         <DollarSign className="size-4.5" />
-                        Receber {money.format(balance)}
+                        Receber <span className="valor-sensivel">{money.format(balance)}</span>
                       </Button>
                     ) : (
                       <div className="flex h-11 min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-emerald-500/10 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
@@ -867,17 +867,17 @@ export default function PaymentsPage() {
             <div className="mt-4 rounded-xl bg-muted/40 p-3.5 text-sm space-y-1">
               <div className="flex justify-between text-muted-foreground text-xs">
                 <span>Valor previsto:</span>
-                <span>{money.format(modalRow.expected)}</span>
+                <span className="valor-sensivel">{money.format(modalRow.expected)}</span>
               </div>
               <div className="flex justify-between text-muted-foreground text-xs">
                 <span>Já recebido:</span>
-                <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                <span className="valor-sensivel text-emerald-600 dark:text-emerald-400 font-medium">
                   {money.format(modalRow.received)}
                 </span>
               </div>
               <div className="flex justify-between border-t border-border/80 pt-1.5 font-bold text-foreground">
                 <span>Saldo em aberto:</span>
-                <span className="text-amber-600 dark:text-amber-400">{money.format(modalRow.balance)}</span>
+                <span className="valor-sensivel text-amber-600 dark:text-amber-400">{money.format(modalRow.balance)}</span>
               </div>
             </div>
 

@@ -330,7 +330,7 @@ export function Dashboard() {
                 label={label}
                 value={
                   <span className="flex min-w-0 items-center justify-between gap-2">
-                    <span className={cn("min-w-0 break-words", isOverdueKpi ? "text-destructive" : "text-foreground")}>
+                    <span className={cn("min-w-0 break-words", !isUpcomingKpi && "valor-sensivel", isOverdueKpi ? "text-destructive" : "text-foreground")}>
                       {label === "Próximos 7 dias" ? value : money.format(Number(value))}
                     </span>
                     <span
@@ -393,7 +393,7 @@ export function Dashboard() {
                           </p>
                           <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
                             Previsto para {date.format(new Date(`${obligation.data_prevista}T12:00:00`))} ·{" "}
-                            <span className="font-mono font-bold text-foreground">{money.format(balance)}</span>
+                            <span className="valor-sensivel font-mono font-bold text-foreground">{money.format(balance)}</span>
                           </p>
                           <div className="mt-1.5">
                             <Badge variant={overdue ? "destructive" : "warning"} dot>
