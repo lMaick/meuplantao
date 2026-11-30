@@ -27,6 +27,7 @@ import { removeShift, saveShiftWithObligation, type Shift, type ShiftStatus } fr
 import { ShiftCreationIntent, keyForShiftSave, newIdempotencyKey } from "@/lib/shifts/idempotency";
 import { BulkCreateSession, MAX_BULK_DATES, type BulkFailure } from "@/lib/shifts/bulk-create";
 import { applyPendingPlace, isAvailablePlace } from "@/lib/shifts/pending-place";
+import { crossesMidnight, findShiftConflicts } from "@/lib/shifts/conflict";
 import { resolveRealizedDefaults } from "@/lib/shifts/place-defaults";
 import { listObligations, type Obligation } from "@/lib/obligations";
 import type { Place } from "@/lib/places";
@@ -813,6 +814,7 @@ export function ShiftCalendar({
       {editing !== false && (
         <Form
           shift={editing || undefined}
+          existingShifts={shifts}
           obligation={editing ? obligations.find((item) => item.shift_id === editing.id) : undefined}
           places={places}
           contacts={contacts}
@@ -849,6 +851,7 @@ function TemplateDot({ template }: { template?: ShiftTemplate }) {
 
 function Form({
   shift,
+  existingShifts,
   obligation,
   places,
   contacts,
@@ -866,6 +869,8 @@ function Form({
   remove,
 }: {
   shift?: Shift;
+  /** Todos os plantões já carregados, para avisar de conflito de horário. */
+  existingShifts: Shift[];
   obligation?: Obligation;
   places: Place[];
   contacts: Contact[];
@@ -926,6 +931,22 @@ function Form({
   const [extraDates, setExtraDates] = useState<string[]>([]);
   const canRepeat = isNewShift && status === "agendado";
   const locked = retry !== null;
+
+  // Aviso (nunca bloqueio) de horário que bate com outro plantão ativo. Cancelado não ocupa horário.
+  const conflicts = useMemo(
+    () =>
+      status === "cancelado" || locked || !dataValue
+        ? []
+        : findShiftConflicts(
+            canRepeat ? [dataValue, ...extraDates] : [dataValue],
+            horaInicio,
+            horaFim,
+            existingShifts,
+            { excludeShiftId: shift?.id },
+          ),
+    [status, locked, canRepeat, dataValue, extraDates, horaInicio, horaFim, existingShifts, shift?.id],
+  );
+  const conflictPlaceName = (placeId: string) => places.find((place) => place.id === placeId)?.nome ?? "Local não informado";
 
   const currentSnapshot: ShiftFormSnapshot = {
     placeId,
@@ -1628,6 +1649,38 @@ function Form({
               >
                 Continuar editando
               </Button>
+            </div>
+          </div>
+        )}
+
+        {conflicts.length > 0 && (
+          <div
+            role="status"
+            data-testid="shift-conflict-warning"
+            className="mt-5 flex items-start gap-3 rounded-xl border border-warning/50 bg-warning/10 p-3.5 text-sm text-foreground animate-in fade-in duration-200 motion-reduce:animate-none"
+          >
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-foreground" aria-hidden="true" />
+            <div className="min-w-0">
+              <p className="font-semibold">Horário em conflito</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                {conflicts.length === 1 ? "Este horário bate com outro plantão seu." : "Estes horários batem com outros plantões seus."} Você
+                ainda pode salvar, se for isso mesmo (ex.: sobreaviso).
+              </p>
+              <ul className="mt-2 space-y-1">
+                {conflicts.slice(0, 5).map(({ data: candidateDate, shift: other }) => (
+                  <li key={`${candidateDate}-${other.id}`} className="break-words text-xs font-medium">
+                    {canRepeat && extraDates.length > 0 && (
+                      <span className="text-muted-foreground">Em {formatDate(candidateDate)}: </span>
+                    )}
+                    {formatDate(other.data)} · {conflictPlaceName(other.place_id)} · {other.hora_inicio.slice(0, 5)}–
+                    {other.hora_fim.slice(0, 5)}
+                    {crossesMidnight(other.hora_inicio, other.hora_fim) && " (termina no dia seguinte)"}
+                  </li>
+                ))}
+              </ul>
+              {conflicts.length > 5 && (
+                <p className="mt-1 text-xs text-muted-foreground">e mais {conflicts.length - 5}</p>
+              )}
             </div>
           </div>
         )}
