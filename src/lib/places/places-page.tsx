@@ -240,12 +240,13 @@ export default function PlacesPage() {
                   )}
                   {(place.valor_padrao != null || place.prazo_recebimento_dias != null) && (
                     <p className="truncate text-xs text-muted-foreground">
-                      {[
-                        place.valor_padrao != null ? `Padrão ${brl.format(Number(place.valor_padrao))}` : null,
-                        place.prazo_recebimento_dias != null ? `recebe em ${place.prazo_recebimento_dias} dias` : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
+                      {place.valor_padrao != null && (
+                        <>
+                          Padrão <span className="valor-sensivel">{brl.format(Number(place.valor_padrao))}</span>
+                        </>
+                      )}
+                      {place.valor_padrao != null && place.prazo_recebimento_dias != null && " · "}
+                      {place.prazo_recebimento_dias != null && `recebe em ${place.prazo_recebimento_dias} dias`}
                     </p>
                   )}
                 </div>

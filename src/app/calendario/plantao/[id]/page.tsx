@@ -332,17 +332,17 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-border bg-muted/40 p-3.5">
               <p className="text-xs text-muted-foreground font-medium">Valor devido</p>
-              <p className="mt-1 text-lg font-bold text-foreground">{brl.format(amounts.expected)}</p>
+              <p className="valor-sensivel mt-1 text-lg font-bold text-foreground">{brl.format(amounts.expected)}</p>
             </div>
             <div className="rounded-xl border border-border bg-muted/40 p-3.5">
               <p className="text-xs text-muted-foreground font-medium">Recebido</p>
-              <p className="mt-1 text-lg font-bold text-emerald-600 dark:text-emerald-400">
+              <p className="valor-sensivel mt-1 text-lg font-bold text-emerald-600 dark:text-emerald-400">
                 {brl.format(amounts.received)}
               </p>
             </div>
             <div className="rounded-xl border border-border bg-muted/40 p-3.5">
               <p className="text-xs text-muted-foreground font-medium">Saldo a receber</p>
-              <p className={cn("mt-1 text-lg font-bold", amounts.balance > 0 ? (overdue ? "text-destructive" : "text-amber-600 dark:text-amber-400") : "text-foreground")}>
+              <p className={cn("valor-sensivel mt-1 text-lg font-bold", amounts.balance > 0 ? (overdue ? "text-destructive" : "text-amber-600 dark:text-amber-400") : "text-foreground")}>
                 {brl.format(amounts.balance)}
               </p>
             </div>
@@ -388,7 +388,7 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
                         <CreditCard className="size-4 text-muted-foreground" />
-                        <span className="font-semibold">{brl.format(Number(p.valor))}</span>
+                        <span className="valor-sensivel font-semibold">{brl.format(Number(p.valor))}</span>
                         {p.status === "cancelado" && <Badge variant="neutral">Cancelado</Badge>}
                       </div>
                       <p className="text-xs text-muted-foreground">Pago em {fmtDate(p.data_pagamento)}</p>

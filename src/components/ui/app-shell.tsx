@@ -29,6 +29,7 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { TrialBadge, SubscriptionDiamond, PaywallModal } from "@/components/subscription";
 import { SubscriptionProvider, useSubscription, canCreateShift } from "@/lib/subscription";
 import { useIsTwa } from "@/lib/twa/use-is-twa";
+import { HideValuesToggle } from "@/components/privacy/hide-values-toggle";
 
 const primary = [
   { href: "/dashboard", label: "Início", short: "Início", icon: House },
@@ -101,10 +102,10 @@ export function greetingFor(date: Date): string {
   return "Boa noite";
 }
 
-/** "Dom, 29 de novembro" */
+/** "Dom, 29 de nov" (curto para caber ao lado de 3 botões no celular) */
 export function headerDateLabel(date: Date): string {
   const weekday = new Intl.DateTimeFormat("pt-BR", { weekday: "short" }).format(date).replace(".", "");
-  const rest = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long" }).format(date);
+  const rest = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" }).format(date).replace(".", "");
   return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${rest}`;
 }
 
@@ -284,6 +285,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
             <div className="flex-1 [&_button]:w-full">
               <LogoutButton />
             </div>
+            <HideValuesToggle className="border-transparent bg-transparent" />
             <ThemeToggle compact />
           </div>
         </nav>
@@ -310,6 +312,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
           <HeaderGreeting />
         </Link>
         <div className="flex shrink-0 items-center gap-2">
+          <HideValuesToggle />
           <SubscriptionDiamond />
           <Button
             size="icon"

@@ -258,7 +258,7 @@ export function Skeleton({ className }: { className?: string }) {
 
 export function Money({ value }: { value: number }) {
   return (
-    <span>
+    <span className="valor-sensivel">
       {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value)}
     </span>
   );
