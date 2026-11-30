@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
+import { clearDataCache } from "@/lib/cache/data-cache";
 import { logoutAndRedirect } from "./logout";
 
 export function LogoutButton() {
@@ -15,6 +16,7 @@ export function LogoutButton() {
     setError(false);
     setLoading(true);
     const success = await logoutAndRedirect(() => createClient().auth.signOut(), (path) => {
+      clearDataCache();
       router.replace(path);
       router.refresh();
     });

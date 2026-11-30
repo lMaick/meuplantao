@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { ShiftCalendar } from "@/components/shifts/shift-calendar";
 import { Button } from "@/components/ui/button";
@@ -9,29 +9,35 @@ import { CalendarSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { listPlaces, type Place } from "@/lib/places";
 import { listShifts, type Shift } from "@/lib/shifts";
+import { getCachedResource } from "@/lib/cache/data-cache";
 
 export default function CalendarPage() {
-  const [data, setData] = useState<{ places: Place[]; shifts: Shift[] } | null>(null);
+  const [data, setData] = useState<{ places: Place[]; shifts: Shift[] } | null>(() => {
+    const places = getCachedResource<Place[]>("places");
+    const shifts = getCachedResource<Shift[]>("shifts");
+    return places !== null && shifts !== null ? { places, shifts } : null;
+  });
+  const hasInitialDataRef = useRef(data !== null);
   const [error, setError] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(data === null);
 
-  async function load() {
-    setLoading(true);
+  async function load({ background = false, force = false }: { background?: boolean; force?: boolean } = {}) {
+    if (!background) setLoading(true);
     setError(false);
     try {
-      const [places, shifts] = await Promise.all([listPlaces(), listShifts()]);
+      const [places, shifts] = await Promise.all([listPlaces({ force }), listShifts({ force })]);
       setData({ places, shifts });
     } catch {
-      setError(true);
+      if (!background) setError(true);
     } finally {
-      setLoading(false);
+      if (!background) setLoading(false);
     }
   }
 
   useEffect(() => {
     let active = true;
     void Promise.resolve().then(() => {
-      if (active) void load();
+      if (active) void load({ background: hasInitialDataRef.current });
     });
     return () => {
       active = false;
@@ -50,7 +56,7 @@ export default function CalendarPage() {
           title="Erro ao carregar calendário"
           description="Não foi possível carregar seus plantões e locais de trabalho. Verifique sua conexão e tente novamente."
           action={
-            <Button onClick={() => void load()} variant="default">
+            <Button onClick={() => void load({ force: true })} variant="default">
               Tentar novamente
             </Button>
           }
