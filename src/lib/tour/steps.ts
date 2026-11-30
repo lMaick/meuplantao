@@ -12,7 +12,7 @@ export type TourStep = {
   body: string;
 };
 
-export type TourId = "inicio" | "agenda" | "receber";
+export type TourId = "inicio" | "agenda" | "receber" | "novidades";
 
 export const TOURS: Record<TourId, TourStep[]> = {
   inicio: [
@@ -42,14 +42,32 @@ export const TOURS: Record<TourId, TourStep[]> = {
       body: "Os plantões dos próximos 7 dias. Depois de trabalhar, confirme o plantão para ele virar valor a receber.",
     },
     {
-      target: "nav-receber",
-      title: "A Receber",
-      body: "A lista completa do que falta receber, com filtro de atrasados e cobrança pronta pelo WhatsApp.",
+      target: "ocultar-valores",
+      title: "Esconder os valores",
+      body: "Vai mostrar a tela para alguém? Toque no olho e os valores em reais ficam borrados. Toque de novo para ver.",
+    },
+    {
+      target: "assinatura",
+      title: "Seu plano",
+      body: "O diamante mostra a situação do seu acesso: quanto tempo de avaliação falta ou até quando ele vai. Toque para ver os detalhes.",
     },
     {
       target: "nav-menu",
       title: "Cadastros e ajustes",
       body: "Seus locais de trabalho, quem paga, seu perfil e as configurações. Em Configurações você pode rever estas dicas.",
+    },
+  ],
+  // Para quem já tinha visto as dicas do Início antes do olho e do diamante.
+  novidades: [
+    {
+      target: "ocultar-valores",
+      title: "Esconder os valores",
+      body: "Vai mostrar a tela para alguém? Toque no olho e os valores em reais ficam borrados. Toque de novo para ver.",
+    },
+    {
+      target: "assinatura",
+      title: "Seu plano",
+      body: "O diamante mostra a situação do seu acesso: quanto tempo de avaliação falta ou até quando ele vai. Toque para ver os detalhes.",
     },
   ],
   agenda: [

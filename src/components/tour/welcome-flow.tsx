@@ -6,7 +6,13 @@ import Image from "next/image";
 import { CalendarPlus, CircleCheckBig, WalletCards, type LucideIcon } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/primitives";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { HolidayPrefsFields } from "@/components/preferences/holiday-prefs-fields";
+import { ProfilePhotoPicker } from "@/components/preferences/profile-photo";
 import { useFocusTrap } from "@/lib/accessibility/use-focus-trap";
+import { NICKNAME_MAX, normalizeNickname } from "@/lib/profile/nickname";
+import { useSaveNickname } from "@/lib/profile/use-nickname";
 
 const HOW_IT_WORKS: { icon: LucideIcon; title: string; body: string }[] = [
   {
@@ -26,14 +32,31 @@ const HOW_IT_WORKS: { icon: LucideIcon; title: string; body: string }[] = [
   },
 ];
 
-const TOTAL = 3;
+/** Passos: 0 boas-vindas, 1 nome e foto, 2 feriados, 3 tema, 4 como funciona, 5 tudo pronto. */
+const TOTAL = 6;
+const STEP_PERSONAL = 1;
+const STEP_HOLIDAYS = 2;
+const STEP_THEME = 3;
+const STEP_HOW = 4;
+const STEP_DONE = 5;
 
 /**
- * Boas-vindas em 3 passos para quem acabou de criar a conta.
+ * Boas-vindas para quem acabou de criar a conta, com personalização opcional
+ * (nome, foto, feriados e tema), tudo dá para mudar depois em Perfil e
+ * Configurações.
  * `onDone(true)` = a pessoa quer ver as dicas da tela; `onDone(false)` = pulou.
  */
 export function WelcomeFlow({ onDone }: { onDone: (showTips: boolean) => void }) {
   const [step, setStep] = useState(0);
+  const [nickname, setNickname] = useState("");
+  const saveNickname = useSaveNickname();
+  const nicknameId = useId();
+
+  function next() {
+    // O nome vai para a conta em segundo plano; se falhar, dá para pôr depois em Perfil.
+    if (step === STEP_PERSONAL && normalizeNickname(nickname)) void saveNickname(nickname);
+    setStep(step + 1);
+  }
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useFocusTrap(true, panelRef);
@@ -105,7 +128,64 @@ export function WelcomeFlow({ onDone }: { onDone: (showTips: boolean) => void })
             </div>
           )}
 
-          {step === 1 && (
+          {step === STEP_PERSONAL && (
+            <div>
+              <h2 id={titleId} className="text-xl font-extrabold tracking-tight text-foreground">
+                Como podemos te chamar?
+              </h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                Seu nome aparece na saudação do topo. Se preferir, pode pular.
+              </p>
+              <label htmlFor={nicknameId} className="sr-only">
+                Seu nome
+              </label>
+              <Input
+                id={nicknameId}
+                value={nickname}
+                maxLength={NICKNAME_MAX}
+                autoComplete="given-name"
+                placeholder="Seu nome"
+                className="mt-4 h-12 min-h-[44px] w-full text-base"
+                onChange={(event) => setNickname(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    next();
+                  }
+                }}
+              />
+              <p className="mt-5 text-sm font-semibold text-foreground">Sua foto (opcional)</p>
+              <div className="mt-2">
+                <ProfilePhotoPicker />
+              </div>
+            </div>
+          )}
+
+          {step === STEP_HOLIDAYS && (
+            <div>
+              <h2 id={titleId} className="text-xl font-extrabold tracking-tight text-foreground">
+                Feriados na sua agenda
+              </h2>
+              <p className="mt-1.5 mb-4 text-sm leading-relaxed text-muted-foreground">
+                Plantão em feriado costuma valer mais. Escolha quais feriados marcar no calendário.
+              </p>
+              <HolidayPrefsFields />
+            </div>
+          )}
+
+          {step === STEP_THEME && (
+            <div>
+              <h2 id={titleId} className="text-xl font-extrabold tracking-tight text-foreground">
+                Escolha o tema
+              </h2>
+              <p className="mt-1.5 mb-4 text-sm leading-relaxed text-muted-foreground">
+                Toque para experimentar: a tela muda na hora. Dá para trocar quando quiser em Configurações.
+              </p>
+              <ThemeToggle />
+            </div>
+          )}
+
+          {step === STEP_HOW && (
             <div>
               <h2 id={titleId} className="text-xl font-extrabold tracking-tight text-foreground">
                 Como funciona
@@ -128,7 +208,7 @@ export function WelcomeFlow({ onDone }: { onDone: (showTips: boolean) => void })
             </div>
           )}
 
-          {step === 2 && (
+          {step === STEP_DONE && (
             <div className="text-center">
               <span className="mx-auto grid size-16 place-items-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/20">
                 <CircleCheckBig className="size-8" aria-hidden="true" />
@@ -151,7 +231,7 @@ export function WelcomeFlow({ onDone }: { onDone: (showTips: boolean) => void })
                   Voltar
                 </Button>
               )}
-              <Button type="button" className="min-h-[48px] flex-[2]" onClick={() => setStep(step + 1)}>
+              <Button type="button" className="min-h-[48px] flex-[2]" onClick={next}>
                 Continuar
               </Button>
             </div>

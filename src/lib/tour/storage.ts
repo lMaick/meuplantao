@@ -12,6 +12,15 @@ export const TOUR_PREFIX = "meuplantao:tour:";
 /** Boas-vindas em passos, mostradas uma vez para quem ainda não tem nada cadastrado. */
 export const WELCOME_ID = "boas-vindas";
 
+/** Marca de uma aba (sessionStorage): "Rever as boas-vindas" pedido em Configurações. */
+export const REPLAY_WELCOME_KEY = "meuplantao:rever-boas-vindas";
+
+/** Avisado quando as dicas do Início acabam (o diamante pode mostrar o balão do Pro no site). */
+export const TOUR_INICIO_DONE_EVENT = "meuplantao:dicas-inicio-concluidas";
+
+/** Balão do Pro depois das dicas: mostrado uma vez, só no site, para quem está em teste. */
+export const PRO_PROMO_ID = "balao-pro";
+
 /** Versão das dicas: subir este número faz todo mundo ver as dicas de novo. */
 const VERSION = "v1";
 

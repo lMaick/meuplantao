@@ -75,6 +75,18 @@ function loadTsxModule(relativeFilePath) {
       if (id === "@/components/ui/button" || id === "./button") {
         return loadTsxModule("src/components/ui/button.tsx");
       }
+      if (id === "@/components/preferences/profile-photo") {
+        return { ProfileAvatar: () => null };
+      }
+      if (id === "@/lib/preferences/use-preferences") {
+        return { useProfilePhoto: () => null, useHolidayPrefs: () => ({ uf: null, facultativos: true }) };
+      }
+      if (id === "@/lib/profile/nickname") {
+        return { greetingName: () => null };
+      }
+      if (id === "@/lib/profile/use-nickname") {
+        return { useNickname: () => null };
+      }
       if (id === "@/components/privacy/hide-values-toggle") {
         return { HideValuesToggle: () => null };
       }

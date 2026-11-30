@@ -36,6 +36,8 @@ import { listContacts, type Contact } from "@/lib/contacts";
 import { isShiftFormDirty, type ShiftFormSnapshot } from "@/lib/shifts/form-dirty";
 import { useBackGuard } from "@/lib/shifts/use-back-guard";
 import { getHolidayMap, type Holiday, type HolidayKind } from "@/lib/holidays";
+import { useHolidayPrefs } from "@/lib/preferences/use-preferences";
+import { UFS } from "@/lib/preferences/holiday-prefs";
 import { buildRecentPresets, matchesPreset, type ShiftPreset } from "@/lib/shifts/recent-presets";
 import { PageTour } from "@/components/tour/page-tour";
 import { TOURS } from "@/lib/tour/steps";
@@ -88,19 +90,27 @@ const iso = (d: Date) => {
 
 const holidayTextColors: Record<HolidayKind, string> = {
   nacional: "text-red-700 dark:text-red-300",
+  estadual: "text-violet-700 dark:text-violet-300",
   facultativo: "text-amber-800 dark:text-amber-300",
 };
 
 const holidayBadgeColors: Record<HolidayKind, string> = {
   nacional: "border-red-500/25 bg-red-500/15 text-red-700 dark:text-red-300",
+  estadual: "border-violet-500/25 bg-violet-500/15 text-violet-700 dark:text-violet-300",
   facultativo: "border-amber-500/25 bg-amber-500/15 text-amber-800 dark:text-amber-300",
+};
+
+const holidayKindLabel: Record<HolidayKind, string> = {
+  nacional: "Feriado nacional",
+  estadual: "Feriado estadual",
+  facultativo: "Ponto facultativo",
 };
 
 function dayAriaLabel(day: Date, shiftCount: number, holiday?: Holiday): string {
   const shiftPart =
     shiftCount > 0 ? `, ${shiftCount} ${shiftCount === 1 ? "plantão" : "plantões"}` : "";
   const holidayPart = holiday
-    ? `, ${holiday.kind === "nacional" ? "feriado" : "ponto facultativo"}: ${holiday.name}`
+    ? `, ${holidayKindLabel[holiday.kind].toLowerCase()}: ${holiday.name}`
     : "";
   return `${day.getDate()} de ${months[day.getMonth()]}${shiftPart}${holidayPart}`;
 }
@@ -213,11 +223,13 @@ export function ShiftCalendar({
 
   const cursorYear = cursor.getFullYear();
   const selectedYear = Number(selected.slice(0, 4));
-  const holidayMap = useMemo(() => getHolidayMap(cursorYear), [cursorYear]);
+  // Feriados escolhidos pela pessoa (estado e pontos facultativos), guardados no aparelho.
+  const holidayPrefs = useHolidayPrefs();
+  const holidayMap = useMemo(() => getHolidayMap(cursorYear, holidayPrefs), [cursorYear, holidayPrefs]);
   const selectedHolidayMap = useMemo(() => {
     if (!Number.isInteger(selectedYear) || selectedYear < 1583) return undefined;
-    return selectedYear === cursorYear ? holidayMap : getHolidayMap(selectedYear);
-  }, [cursorYear, holidayMap, selectedYear]);
+    return selectedYear === cursorYear ? holidayMap : getHolidayMap(selectedYear, holidayPrefs);
+  }, [cursorYear, holidayMap, selectedYear, holidayPrefs]);
   const selectedHoliday = selectedHolidayMap?.get(selected);
 
   function addPlace(place: Place) {
@@ -582,10 +594,21 @@ export function ShiftCalendar({
               <HolidayMarker className={holidayTextColors.nacional} />
               <span>Feriado nacional</span>
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <HolidayMarker className={holidayTextColors.facultativo} />
-              <span>Ponto facultativo</span>
-            </span>
+            {holidayPrefs.uf && (
+              <span className="inline-flex items-center gap-1.5">
+                <HolidayMarker className={holidayTextColors.estadual} />
+                <span>Feriado estadual ({UFS.find(([uf]) => uf === holidayPrefs.uf)?.[1] ?? holidayPrefs.uf})</span>
+              </span>
+            )}
+            {holidayPrefs.facultativos && (
+              <span className="inline-flex items-center gap-1.5">
+                <HolidayMarker className={holidayTextColors.facultativo} />
+                <span>Ponto facultativo</span>
+              </span>
+            )}
+            <Link href="/configuracoes#feriados" className="ml-auto min-h-[44px] content-center font-semibold text-primary hover:underline">
+              Escolher feriados
+            </Link>
           </div>
         </section>
 
@@ -619,7 +642,7 @@ export function ShiftCalendar({
             >
               <HolidayMarker className="size-2 shrink-0" />
               <span>
-                {selectedHoliday.kind === "nacional" ? "Feriado nacional" : "Ponto facultativo"}:{" "}
+                {holidayKindLabel[selectedHoliday.kind]}:{" "}
                 {selectedHoliday.name}
               </span>
             </div>

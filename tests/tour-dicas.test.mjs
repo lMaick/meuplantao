@@ -69,7 +69,9 @@ test("sem armazenamento ou com erro, não insiste em mostrar as dicas", () => {
 
 test("cada guia tem passos com título e texto curtos", () => {
   for (const [id, steps] of Object.entries(TOURS)) {
-    assert.ok(steps.length >= 3 && steps.length <= 8, `${id}: entre 3 e 8 dicas`);
+    // "novidades" é a rodada curta de recursos novos para quem já viu as dicas.
+    const [min, max] = id === "novidades" ? [1, 3] : [3, 8];
+    assert.ok(steps.length >= min && steps.length <= max, `${id}: entre ${min} e ${max} dicas`);
     const targets = new Set();
     for (const step of steps) {
       assert.ok(step.title.length > 0 && step.title.length <= 40, `${id}/${step.target}: título curto`);
@@ -87,6 +89,7 @@ test("todo alvo das dicas existe marcado com data-tour no código das telas", ()
     "src/components/finance/finance-filters.tsx",
     "src/components/shifts/shift-calendar.tsx",
     "src/components/payments/payments-page.tsx",
+    "src/components/subscription/subscription-diamond.tsx",
   ]
     .map(read)
     .join("\n");

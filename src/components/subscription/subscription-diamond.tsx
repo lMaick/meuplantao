@@ -7,6 +7,7 @@ import { cn } from "cn";
 import { useSubscription } from "@/lib/subscription";
 import type { TrialInfo } from "@/lib/subscription";
 import { useIsTwa } from "@/lib/twa/use-is-twa";
+import { browserStorage, isTourDone, markTourDone, PRO_PROMO_ID, TOUR_INICIO_DONE_EVENT } from "@/lib/tour/storage";
 
 type DiamondState =
   | { kind: "checking" }
@@ -52,10 +53,27 @@ export function SubscriptionDiamond({ className }: { className?: string }) {
   const isTwa = useIsTwa();
   const { trial, isLoading, isUnconfirmed, refresh } = useSubscription();
   const [open, setOpen] = useState(false);
+  // Balão do Pro aberto sozinho no fim das dicas do Início (só no site, uma vez).
+  const [promo, setPromo] = useState(false);
   const panelId = useId();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const firstActionRef = useRef<HTMLAnchorElement & HTMLButtonElement>(null);
   const state = getDiamondState(trial, isLoading, isUnconfirmed);
+  const promoEligible = !isTwa && (state.kind === "trial" || state.kind === "expired");
+  const showPromo = promo && state.kind === "trial";
+
+  useEffect(() => {
+    if (!promoEligible) return;
+    const onToursDone = () => {
+      const storage = browserStorage();
+      if (isTourDone(storage, PRO_PROMO_ID)) return;
+      markTourDone(storage, PRO_PROMO_ID);
+      setPromo(true);
+      setOpen(true);
+    };
+    window.addEventListener(TOUR_INICIO_DONE_EVENT, onToursDone);
+    return () => window.removeEventListener(TOUR_INICIO_DONE_EVENT, onToursDone);
+  }, [promoEligible]);
 
   useEffect(() => {
     if (!open) return;
@@ -98,7 +116,10 @@ export function SubscriptionDiamond({ className }: { className?: string }) {
         aria-expanded={open}
         aria-controls={panelId}
         data-tour="assinatura"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          setPromo(false);
+          setOpen((v) => !v);
+        }}
         className={cn(
           "relative grid size-11 min-h-[44px] min-w-[44px] place-items-center rounded-xl transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
           state.kind === "checking" && "border border-border bg-background text-muted-foreground",
@@ -142,13 +163,13 @@ export function SubscriptionDiamond({ className }: { className?: string }) {
               <p className="font-semibold leading-snug text-foreground">
                 {state.kind === "checking" && "Verificando sua assinatura"}
                 {state.kind === "pro" && "MeuPlantão Pro ativo"}
-                {state.kind === "trial" && (isTwa ? "Período de avaliação" : "Teste grátis")}
+                {state.kind === "trial" && (showPromo ? "Gostou do MeuPlantão?" : isTwa ? "Período de avaliação" : "Teste grátis")}
                 {state.kind === "expired" && (isTwa ? "Modo leitura" : "Seu teste terminou")}
               </p>
               <p className="mt-0.5 text-sm font-medium text-emerald-700 dark:text-emerald-400">
                 {state.kind === "checking" && "Só um instante…"}
                 {state.kind === "pro" && (state.until ? `Válido até ${state.until}` : "Acesso completo")}
-                {state.kind === "trial" && `${daysLabel(state.days)} restantes`}
+                {state.kind === "trial" && `${daysLabel(state.days)} restantes${showPromo ? " de teste grátis" : ""}`}
                 {state.kind === "expired" && (isTwa ? "Seus dados continuam aqui" : "Assine para continuar lançando")}
               </p>
             </div>
@@ -166,7 +187,9 @@ export function SubscriptionDiamond({ className }: { className?: string }) {
             {state.kind === "checking" && "Não conseguimos confirmar agora. Tentamos de novo sozinhos em alguns segundos."}
             {state.kind === "pro" && "Lançamentos, cobranças e histórico sem limite."}
             {state.kind === "trial" &&
-              (isTwa
+              (showPromo
+                ? "Com o Pro você continua lançando plantões, cobrando e acompanhando tudo depois do teste."
+                : isTwa
                 ? "Você tem acesso completo durante a avaliação."
                 : "Você tem acesso completo. Assine antes do fim para não perder o ritmo.")}
             {state.kind === "expired" &&
