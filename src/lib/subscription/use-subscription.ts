@@ -19,6 +19,8 @@ export interface SubscriptionState {
   trial: TrialInfo | null;
   isLoading: boolean;
   error: Error | null;
+  /** Ver `SubscriptionContextValue.isUnconfirmed`. Fora do provider é sempre `false`. */
+  isUnconfirmed: boolean;
   refresh: () => Promise<void>;
 }
 
@@ -111,6 +113,7 @@ export function useSubscription(): SubscriptionState {
     trial,
     isLoading,
     error,
+    isUnconfirmed: false,
     refresh: fetchSubscription,
   };
 }

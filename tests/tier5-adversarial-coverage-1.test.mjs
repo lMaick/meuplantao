@@ -82,6 +82,7 @@ function loadTsxModule(relativeFilePath) {
         return {
           TrialBadge: () => null,
           TrialBadgeMobile: () => null,
+          SubscriptionDiamond: () => null,
           SubscriptionCard: () => null,
           PaywallModal: () => null,
         };
@@ -589,7 +590,7 @@ describe("Tier 5 [AppShell]: Active Route Highlighting, Safe Areas, Drawer & Tap
   test("[T5-13] Drawer modal toggle, escape key dismiss, overflow lock and touch targets", () => {
     // Drawer trigger in mobile header: 44x44px minimum
     assert.ok(
-      appShellSource.includes('size-11 min-h-[44px] min-w-[44px] rounded-xl text-foreground hover:bg-muted active:bg-muted/80'),
+      appShellSource.includes('size-11 min-h-[44px] min-w-[44px] rounded-xl border border-border bg-background text-foreground hover:bg-muted active:bg-muted/80'),
       "Header hamburger menu button must enforce 44x44px target"
     );
 

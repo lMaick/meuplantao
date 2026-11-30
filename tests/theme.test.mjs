@@ -54,22 +54,23 @@ test("getResolvedTheme correctly handles system and explicit themes", async () =
   assert.equal(getResolvedTheme("light", "dark"), "light");
 });
 
-test("AppShell sidebar uses compact theme toggle and drawer omits redundant toggle", () => {
+test("AppShell: compact theme toggle in sidebar and mobile drawer, not in the mobile header", () => {
   const shellSource = fs.readFileSync("src/components/ui/app-shell.tsx", "utf8");
   // Desktop sidebar has compact toggle
   assert.match(shellSource, /<aside[\s\S]*?<ThemeToggle compact \/>[\s\S]*?<\/aside>/);
-  // Desktop sidebar does NOT contain full/redundant ThemeToggle
   const asideMatch = shellSource.match(/<aside[\s\S]*?<\/aside>/);
   assert.ok(asideMatch, "Sidebar desktop must exist");
   assert.doesNotMatch(asideMatch[0], /<ThemeToggle \/>/, "Sidebar must not contain full ThemeToggle");
 
-  // Drawer does NOT contain redundant ThemeToggle
+  // Mobile header keeps only greeting, subscription and menu (theme moved to drawer)
+  const headerMatch = shellSource.match(/<header[\s\S]*?<\/header>/);
+  assert.ok(headerMatch, "Mobile header must exist");
+  assert.doesNotMatch(headerMatch[0], /<ThemeToggle/, "Mobile header não deve ter ThemeToggle");
+
+  // Drawer has exactly one compact toggle (no full radiogroup)
   const drawerBlock = shellSource.match(/role="dialog"[\s\S]*?<\/div>\s*<\/div>\s*\)/);
   assert.ok(drawerBlock, "Drawer mobile deve existir");
-  assert.doesNotMatch(
-    drawerBlock[0],
-    /<ThemeToggle/,
-    "Drawer não deve conter ThemeToggle redundante"
-  );
+  assert.match(drawerBlock[0], /<ThemeToggle compact \/>/, "Drawer deve ter o ThemeToggle compacto");
+  assert.doesNotMatch(drawerBlock[0], /<ThemeToggle \/>/, "Drawer não deve ter ThemeToggle completo");
 });
 
