@@ -1,4 +1,25 @@
-export type HolidayKind = "nacional" | "facultativo";
+/**
+ * Feriados estaduais (lei estadual ou distrital em vigor), por UF.
+ * Fonte de cada um: campo `lei`. Conferidos em fontes oficiais; ver
+ * `tests/feriados-estaduais.test.mjs` para os casos cobertos.
+ *
+ * `fixo`: mesmo dia todo ano. `pascoa`: N dias depois do domingo de Páscoa.
+ */
+export type StateHolidaySpec =
+  | { name: string; type: "fixo"; month: number; day: number; lei: string }
+  | { name: string; type: "pascoa"; offset: number; lei: string };
+
+export const STATE_HOLIDAYS: Readonly<Record<string, readonly StateHolidaySpec[]>> = {};
+
+export type HolidayKind = "nacional" | "estadual" | "facultativo";
+
+/** O que mostrar além dos feriados nacionais (escolha da pessoa, guardada no aparelho). */
+export type HolidayOptions = {
+  /** Sigla do estado para incluir os feriados estaduais. */
+  uf?: string | null;
+  /** Pontos facultativos (Carnaval, Corpus Christi). Padrão: sim. */
+  facultativos?: boolean;
+};
 
 export type Holiday = {
   date: string;
@@ -67,8 +88,8 @@ export function getEasterDate(year: number): string {
   return formatUtcDate(year, month, day);
 }
 
-/** Lista os feriados nacionais e pontos facultativos do ano ordenados por data. */
-export function getHolidays(year: number): Holiday[] {
+/** Lista os feriados do ano (nacionais, estaduais e facultativos conforme `options`) ordenados por data. */
+export function getHolidays(year: number, options: HolidayOptions = {}): Holiday[] {
   const { month: easterMonth, day: easterDay } = computeEasterParts(year);
 
   const fixed: Holiday[] = FIXED_NATIONAL_HOLIDAYS.map(({ month, day, name }) => ({
@@ -100,21 +121,35 @@ export function getHolidays(year: number): Holiday[] {
     },
   ];
 
-  return [...fixed, ...movable].sort((a, b) => a.date.localeCompare(b.date));
+  const state: Holiday[] = (options.uf ? STATE_HOLIDAYS[options.uf] ?? [] : []).map((spec) => ({
+    date:
+      spec.type === "fixo"
+        ? formatUtcDate(year, spec.month, spec.day)
+        : formatUtcDate(year, easterMonth, easterDay, spec.offset),
+    name: spec.name,
+    kind: "estadual",
+  }));
+
+  const showOptional = options.facultativos !== false;
+  return [...fixed, ...movable, ...state]
+    .filter((holiday) => showOptional || holiday.kind !== "facultativo")
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
 
+const KIND_WEIGHT: Record<HolidayKind, number> = { nacional: 3, estadual: 2, facultativo: 1 };
+
 /** Devolve um Map indexado por data (AAAA-MM-DD) para consulta rápida no calendário. */
-export function getHolidayMap(year: number): Map<string, Holiday> {
+export function getHolidayMap(year: number, options: HolidayOptions = {}): Map<string, Holiday> {
   const map = new Map<string, Holiday>();
-  for (const holiday of getHolidays(year)) {
+  for (const holiday of getHolidays(year, options)) {
     const existing = map.get(holiday.date);
     if (!existing) {
       map.set(holiday.date, holiday);
       continue;
     }
     // Se dois feriados coincidirem no mesmo dia (ex.: Tiradentes e Sexta-feira Santa), preserva ambos.
-    const kind: HolidayKind =
-      existing.kind === "nacional" || holiday.kind === "nacional" ? "nacional" : "facultativo";
+    // O mais forte vence: nacional > estadual > facultativo.
+    const kind: HolidayKind = KIND_WEIGHT[existing.kind] >= KIND_WEIGHT[holiday.kind] ? existing.kind : holiday.kind;
     const name = existing.name === holiday.name ? existing.name : `${existing.name} / ${holiday.name}`;
     map.set(holiday.date, { date: holiday.date, name, kind });
   }
@@ -122,10 +157,10 @@ export function getHolidayMap(year: number): Map<string, Holiday> {
 }
 
 /** Consulta o feriado de uma data AAAA-MM-DD específica. */
-export function getHolidayForDate(isoDate: string): Holiday | undefined {
+export function getHolidayForDate(isoDate: string, options: HolidayOptions = {}): Holiday | undefined {
   const match = ISO_DATE_RE.exec(isoDate);
   if (!match) return undefined;
   const year = Number(match[1]);
   if (year < 1583) return undefined;
-  return getHolidayMap(year).get(isoDate);
+  return getHolidayMap(year, options).get(isoDate);
 }

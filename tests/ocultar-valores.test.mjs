@@ -76,7 +76,7 @@ test("o botão liga e desliga o atributo, grava no localStorage e tem acessibili
 test("o botão fica no topo do celular (antes do diamante) e no menu lateral do computador", () => {
   const shell = read("src/components/ui/app-shell.tsx");
   const header = shell.match(/<header[\s\S]*?<\/header>/)?.[0] ?? "";
-  assert.match(header, /<HideValuesToggle \/>\s*<SubscriptionDiamond \/>/);
+  assert.match(header, /<HideValuesToggle \/>\s*<\/span>\s*<SubscriptionDiamond \/>/);
   const aside = shell.match(/<aside[\s\S]*?<\/aside>/)?.[0] ?? "";
   assert.match(aside, /<HideValuesToggle /);
 });

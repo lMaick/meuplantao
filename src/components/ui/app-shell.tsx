@@ -30,6 +30,10 @@ import { TrialBadge, SubscriptionDiamond, PaywallModal } from "@/components/subs
 import { SubscriptionProvider, useSubscription, canCreateShift } from "@/lib/subscription";
 import { useIsTwa } from "@/lib/twa/use-is-twa";
 import { HideValuesToggle } from "@/components/privacy/hide-values-toggle";
+import { ProfileAvatar } from "@/components/preferences/profile-photo";
+import { useProfilePhoto } from "@/lib/preferences/use-preferences";
+import { greetingName } from "@/lib/profile/nickname";
+import { useNickname } from "@/lib/profile/use-nickname";
 
 const primary = [
   { href: "/dashboard", label: "Início", short: "Início", icon: House },
@@ -122,13 +126,27 @@ const serverMinuteSnapshot = () => null;
  */
 function HeaderGreeting() {
   const minute = useSyncExternalStore(subscribeMinute, minuteSnapshot, serverMinuteSnapshot);
+  const name = greetingName(useNickname());
   const now = minute === null ? null : new Date(minute * 60_000);
   return (
     <span className="flex min-w-0 flex-col leading-tight">
-      <span className="truncate text-xs font-medium text-muted-foreground">{now ? greetingFor(now) : " "}</span>
+      <span className="truncate text-xs font-medium text-muted-foreground">
+        {now ? `${greetingFor(now)}${name ? `, ${name}` : ""}` : " "}
+      </span>
       <span className="truncate text-[1.05rem] font-bold tracking-tight text-foreground">
         {now ? headerDateLabel(now) : "MeuPlantão"}
       </span>
+    </span>
+  );
+}
+
+/** Foto do perfil (se a pessoa escolheu uma) ou o símbolo do MeuPlantão. */
+function HeaderMark() {
+  const photo = useProfilePhoto();
+  if (photo) return <ProfileAvatar photo={photo} className="size-9 shrink-0 ring-2 ring-primary/30" />;
+  return (
+    <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-xl bg-white shadow-md shadow-emerald-500/20 ring-1 ring-border/60">
+      <Image src={BRAND_LOGO_SRC} alt="" width={36} height={36} sizes="36px" className="size-9 object-contain" priority />
     </span>
   );
 }
@@ -298,21 +316,13 @@ function AppShellInner({ children }: { children: ReactNode }) {
           aria-label="MeuPlantão, ir para o início"
           className="flex min-h-[44px] min-w-0 items-center gap-2.5 text-foreground"
         >
-          <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-xl bg-white shadow-md shadow-emerald-500/20 ring-1 ring-border/60">
-            <Image
-              src={BRAND_LOGO_SRC}
-              alt=""
-              width={36}
-              height={36}
-              sizes="36px"
-              className="size-9 object-contain"
-              priority
-            />
-          </span>
+          <HeaderMark />
           <HeaderGreeting />
         </Link>
         <div className="flex shrink-0 items-center gap-2">
-          <HideValuesToggle />
+          <span data-tour="ocultar-valores" className="inline-flex">
+            <HideValuesToggle />
+          </span>
           <SubscriptionDiamond />
           <Button
             size="icon"

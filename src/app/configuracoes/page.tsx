@@ -1,4 +1,5 @@
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { HolidayPrefsFields } from "@/components/preferences/holiday-prefs-fields";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmailAlertsToggle } from "@/components/notifications/email-alerts-toggle";
@@ -40,6 +41,16 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         </p>
         <div className="mt-5 border-t border-border/80 pt-5">
           <ThemeToggle />
+        </div>
+      </Card>
+
+      <Card id="feriados" className="scroll-mt-24 p-5 sm:p-6">
+        <h2 className="text-lg font-bold tracking-tight text-foreground">Feriados na agenda</h2>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Escolha o seu estado para ver os feriados estaduais. Fica salvo neste aparelho.
+        </p>
+        <div className="mt-5 border-t border-border/80 pt-5">
+          <HolidayPrefsFields />
         </div>
       </Card>
 
