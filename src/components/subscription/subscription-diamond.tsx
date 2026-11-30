@@ -128,11 +128,11 @@ export function SubscriptionDiamond({ className }: { className?: string }) {
           id={panelId}
           role="dialog"
           aria-label="Sua assinatura"
-          className="motion-tour-in absolute right-0 top-[calc(100%+0.625rem)] z-40 w-[min(20.5rem,calc(100vw-1.5rem))] rounded-2xl border border-emerald-600/20 bg-background p-4 shadow-xl"
+          className="motion-tour-in fixed right-3 top-[calc(4.25rem+env(safe-area-inset-top,0px)+0.375rem)] z-40 w-[min(20.5rem,calc(100vw-1.5rem))] rounded-2xl border border-emerald-600/20 bg-background p-4 shadow-xl"
         >
           <span
             aria-hidden="true"
-            className="absolute -top-1.5 right-4 size-3 rotate-45 border-l border-t border-emerald-600/20 bg-background"
+            className="absolute -top-1.5 right-[4.25rem] size-3 rotate-45 border-l border-t border-emerald-600/20 bg-background"
           />
           <div className="flex items-start gap-3">
             <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-600 to-teal-500 text-white">
