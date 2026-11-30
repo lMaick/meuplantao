@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { PageTour } from "@/components/tour/page-tour";
 import { WelcomeFlow } from "@/components/tour/welcome-flow";
 import { browserStorage, isTourDone, markTourDone, REPLAY_WELCOME_KEY, TOUR_INICIO_DONE_EVENT, WELCOME_ID } from "@/lib/tour/storage";
+import { TOURS } from "@/lib/tour/steps";
 
 function takeReplayWelcome(): boolean {
   try {
@@ -18,7 +19,6 @@ function takeReplayWelcome(): boolean {
 function announceTourDone() {
   window.dispatchEvent(new CustomEvent(TOUR_INICIO_DONE_EVENT));
 }
-import { TOURS } from "@/lib/tour/steps";
 
 /**
  * Primeiro uso da tela Início: boas-vindas (só para conta sem nada cadastrado)
