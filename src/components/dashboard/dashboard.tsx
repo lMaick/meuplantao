@@ -22,7 +22,6 @@ import { listShifts, type Shift } from "@/lib/shifts";
 import { isOverdue, listObligations, type Obligation } from "@/lib/obligations";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { StatCard } from "@/components/ui/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DashboardSkeleton } from "@/components/ui/skeletons";
@@ -39,6 +38,7 @@ import { computeDashboardAlerts } from "@/lib/dashboard/alerts";
 import { DashboardAlerts } from "@/components/dashboard/dashboard-alerts";
 import { PendingConfirmation } from "@/components/dashboard/pending-confirmation";
 import { NextShiftCard } from "@/components/dashboard/next-shift-card";
+import { WeekStrip } from "@/components/dashboard/week-strip";
 import { findNextShift } from "@/lib/dashboard/next-shift";
 import { DashboardGuide } from "@/components/tour/dashboard-guide";
 import { cn } from "cn";
@@ -216,73 +216,41 @@ export function Dashboard() {
   }
 
   const kpis = [
-    ["A receber", data.due, WalletCards],
-    [receivedLabel(period), data.received, ArrowDownToLine],
-    ["Em atraso", data.overdue, CircleAlert],
-    ["Próximos 7 dias", data.upcoming.length, CalendarDays],
+    { label: "A receber", value: data.due, Icon: WalletCards, money: true, tone: "primary" },
+    { label: receivedLabel(period), value: data.received, Icon: ArrowDownToLine, money: true, tone: "success" },
+    { label: "Em atraso", value: data.overdue, Icon: CircleAlert, money: true, tone: data.overdue > 0 ? "danger" : "muted" },
+    { label: "Próximos 7 dias", value: data.upcoming.length, Icon: CalendarDays, money: false, tone: "info" },
   ] as const;
+
+  const toneClasses = {
+    primary: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+    success: "bg-teal-500/10 text-teal-700 dark:text-teal-300",
+    danger: "bg-destructive/10 text-destructive",
+    muted: "bg-muted text-muted-foreground",
+    info: "bg-sky-500/10 text-sky-700 dark:text-sky-300",
+  } as const;
+
+  const isNewUser = shifts.length === 0 && places.length === 0;
+  const showFirstStep = onboardingReady && !onboardingDismissed && isNewUser;
 
   return (
     // MAI-115: wrapper <div> fluido (sem <main> duplicado — o AppShell já provê o
     // <main> global). max-w-7xl adapta-se com elegância a monitores grandes/ultrawide.
-    <div className="w-full min-w-0 max-w-7xl mx-auto px-4 py-6 text-foreground sm:px-8 space-y-8">
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-              <span className="size-1.5 rounded-full bg-emerald-500 inline-block animate-pulse" />
-              <span>Painel de Conciliação</span>
-            </div>
-            <h1 className="mt-2 text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">Resumo financeiro</h1>
-            <p className="mt-1 text-sm sm:text-base text-muted-foreground">Uma visão clara do que você tem para receber.</p>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => void load()} className="min-h-[44px] rounded-xl font-medium border-border/80 shadow-xs hover:border-primary/40">
+    // Celular: o topo do AppShell já mostra saudação e data; o título aqui fica
+    // só para leitores de tela e para o computador.
+    <div className="w-full min-w-0 max-w-7xl mx-auto px-4 py-6 text-foreground sm:px-8 space-y-6 lg:space-y-8">
+        <header className="flex items-center justify-between gap-4">
+          <h1 className="sr-only lg:not-sr-only lg:text-3xl lg:font-extrabold lg:tracking-tight lg:text-foreground">Início</h1>
+          <Button variant="outline" size="sm" onClick={() => void load()} className="hidden min-h-[44px] rounded-xl font-medium border-border/80 shadow-xs hover:border-primary/40 lg:inline-flex">
             <RefreshCw className="mr-2 size-4" />
             Atualizar
           </Button>
         </header>
 
-        {data.next && (
-          <NextShiftCard
-            shift={data.next}
-            placeName={data.placesById.get(data.next.place_id) ?? "Local não informado"}
-            todayIso={data.today}
-          />
-        )}
-
-        <nav className="flex flex-wrap gap-3">
-          <Link
-            href="/locais"
-            className={cn(
-              buttonVariants({ variant: "outline", size: "default" }),
-              "min-h-[44px] rounded-xl px-5 font-semibold shadow-xs border-border/80 hover:border-primary/40 hover:bg-muted/40 transition-all"
-            )}
-          >
-            Locais de trabalho
-          </Link>
-          <Link
-            href="/calendario"
-            className={cn(
-              buttonVariants({ variant: "default", size: "default" }),
-              "min-h-[44px] rounded-xl px-5 font-semibold text-white bg-gradient-to-r from-emerald-600 to-teal-600 shadow-md shadow-emerald-700/20 hover:from-emerald-500 hover:to-teal-500 hover:shadow-lg hover:shadow-emerald-700/30 transition-all"
-            )}
-          >
-            <Calendar className="mr-2 size-4" />
-            Calendário e novo plantão
-          </Link>
-        </nav>
-
-        <FinanceFilters
-          period={period}
-          placeId={placeId}
-          places={places}
-          onPeriodChange={setPeriod}
-          onPlaceChange={setPlaceId}
-        />
-
-        {onboardingReady && !onboardingDismissed && shifts.length === 0 && places.length === 0 && (
+        {showFirstStep && (
           <section
             aria-labelledby="first-value-title"
-            className="motion-success relative overflow-hidden rounded-2xl border border-primary/20 bg-primary/5 p-5 shadow-xs sm:p-6"
+            className="motion-success relative overflow-hidden rounded-3xl border border-primary/20 bg-primary/5 p-5 shadow-xs sm:p-6"
           >
             <button
               type="button"
@@ -310,6 +278,58 @@ export function Dashboard() {
           </section>
         )}
 
+        {data.next && (
+          <NextShiftCard
+            shift={data.next}
+            placeName={data.placesById.get(data.next.place_id) ?? "Local não informado"}
+            todayIso={data.today}
+          />
+        )}
+        {!data.next && !showFirstStep && (
+          <section className="flex flex-col items-start gap-3 rounded-3xl border border-dashed border-primary/30 bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-primary">Próximo plantão</p>
+              <p className="mt-1 font-semibold text-foreground">Nenhum plantão agendado</p>
+              <p className="text-sm text-muted-foreground">Lance o próximo para acompanhar horas e valores.</p>
+            </div>
+            <Link
+              href="/calendario?novo=1"
+              className={cn(buttonVariants({ variant: "default", size: "default" }), "min-h-[44px] rounded-xl")}
+            >
+              <Plus className="mr-1.5 size-4" />
+              Lançar plantão
+            </Link>
+          </section>
+        )}
+
+        <section data-tour="inicio-resumo" aria-label="Resumo financeiro" className="grid min-w-0 grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-4">
+          {kpis.map(({ label, value, Icon, money: isMoney, tone }) => (
+            <div
+              key={label}
+              className="flex min-w-0 flex-col rounded-2xl border border-border/80 bg-card p-4 text-card-foreground shadow-xs"
+            >
+              <span className={cn("grid size-10 place-items-center rounded-xl", toneClasses[tone])}>
+                <Icon className="size-5" aria-hidden="true" />
+              </span>
+              <span
+                className={cn(
+                  "mt-3 min-w-0 truncate text-xl font-bold tracking-tight sm:text-2xl",
+                  isMoney && "valor-sensivel",
+                  tone === "danger" ? "text-destructive" : "text-foreground"
+                )}
+              >
+                {isMoney ? money.format(Number(value)) : value}
+              </span>
+              <span className="mt-0.5 truncate text-xs font-medium text-muted-foreground">{label}</span>
+            </div>
+          ))}
+        </section>
+
+        <WeekStrip
+          shifts={shifts.filter((shift) => matchesPlace(shift.place_id, placeId))}
+          todayIso={data.today}
+        />
+
         <DashboardAlerts summary={alertsSummary} placeId={placeId} />
 
         <PendingConfirmation
@@ -319,40 +339,13 @@ export function Dashboard() {
           onSaved={(saved) => void handleShiftSaved(saved)}
         />
 
-        <section data-tour="inicio-resumo" className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {kpis.map(([label, value, Icon]) => {
-            const isOverdueKpi = label === "Em atraso" && Number(value) > 0;
-            const isReceivedKpi = label.startsWith("Recebido");
-            const isUpcomingKpi = label === "Próximos 7 dias";
-            return (
-              <StatCard
-                key={label}
-                label={label}
-                value={
-                  <span className="flex min-w-0 items-center justify-between gap-2">
-                    <span className={cn("min-w-0 break-words", isOverdueKpi ? "text-destructive" : "text-foreground")}>
-                      {label === "Próximos 7 dias" ? value : money.format(Number(value))}
-                    </span>
-                    <span
-                      className={cn(
-                        "rounded-xl p-2 shadow-xs shrink-0",
-                        isOverdueKpi
-                          ? "bg-destructive/10 text-destructive ring-1 ring-destructive/20"
-                          : isReceivedKpi
-                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20"
-                            : isUpcomingKpi
-                              ? "bg-sky-500/10 text-sky-600 dark:text-sky-400 ring-1 ring-sky-500/20"
-                              : "bg-primary/10 text-primary ring-1 ring-primary/20"
-                      )}
-                    >
-                      <Icon className="size-5" />
-                    </span>
-                  </span>
-                }
-              />
-            );
-          })}
-        </section>
+        <FinanceFilters
+          period={period}
+          placeId={placeId}
+          places={places}
+          onPeriodChange={setPeriod}
+          onPlaceChange={setPlaceId}
+        />
 
         <section className="grid min-w-0 gap-4 lg:grid-cols-2">
           <Card data-tour="inicio-pendentes" className="p-4 shadow-xs sm:p-5">
@@ -393,7 +386,7 @@ export function Dashboard() {
                           </p>
                           <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
                             Previsto para {date.format(new Date(`${obligation.data_prevista}T12:00:00`))} ·{" "}
-                            <span className="font-mono font-bold text-foreground">{money.format(balance)}</span>
+                            <span className="valor-sensivel font-mono font-bold text-foreground">{money.format(balance)}</span>
                           </p>
                           <div className="mt-1.5">
                             <Badge variant={overdue ? "destructive" : "warning"} dot>
@@ -515,7 +508,7 @@ export function Dashboard() {
           </Card>
         </section>
 
-        <DashboardGuide ready isNewUser={shifts.length === 0 && places.length === 0} />
+        <DashboardGuide ready isNewUser={isNewUser} />
     </div>
   );
 }

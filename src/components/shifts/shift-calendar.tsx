@@ -124,8 +124,13 @@ export function ShiftCalendar({
 }) {
   const today = new Date();
   const query = useSearchParams();
-  const [cursor, setCursor] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
-  const [selected, setSelected] = useState(iso(today));
+  // `?dia=AAAA-MM-DD` (faixa "Esta semana" do Início) abre a Agenda naquele dia.
+  const diaParam = query.get("dia");
+  const initialDay = diaParam && /^\d{4}-\d{2}-\d{2}$/.test(diaParam) && !Number.isNaN(new Date(`${diaParam}T12:00:00`).getTime())
+    ? new Date(`${diaParam}T12:00:00`)
+    : today;
+  const [cursor, setCursor] = useState(new Date(initialDay.getFullYear(), initialDay.getMonth(), 1));
+  const [selected, setSelected] = useState(iso(initialDay));
   const [shifts, setShifts] = useState(initialShifts);
   // Locais criados dentro do formulário entram aqui sem recarregar a página.
   const [places, setPlaces] = useState(initialPlaces);
