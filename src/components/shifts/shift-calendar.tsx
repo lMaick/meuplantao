@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   AlertTriangle,
   Ban,
@@ -15,6 +16,7 @@ import {
   Moon,
   Pencil,
   Plus,
+  Share2,
   Sun,
   Trash2,
   X,
@@ -44,6 +46,24 @@ import { createShiftTemplate, listShiftTemplates, templateColors, type TemplateC
 import { getCachedResource } from "@/lib/cache/data-cache";
 import { PageTour } from "@/components/tour/page-tour";
 import { TOURS } from "@/lib/tour/steps";
+
+// Janela de compartilhar (canvas + folha de impressão) só baixa quando é aberta.
+const ShareScheduleModal = dynamic(
+  () => import("@/components/shifts/share-schedule-modal").then((module) => module.ShareScheduleModal),
+  {
+    ssr: false,
+    loading: () => (
+      <div role="status" className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 sm:items-center">
+        <div className="w-full max-w-md animate-pulse space-y-3 rounded-t-2xl border border-border bg-card p-5 sm:rounded-2xl">
+          <span className="sr-only">Abrindo a escala…</span>
+          <div className="h-6 w-1/2 rounded-lg bg-muted" />
+          <div className="h-40 rounded-xl bg-muted" />
+          <div className="h-11 rounded-lg bg-muted" />
+        </div>
+      </div>
+    ),
+  },
+);
 
 const months = [
   "Janeiro",
@@ -193,6 +213,7 @@ export function ShiftCalendar({
   );
 
   const [draft, setDraft] = useState<ShiftDraft | null>(null);
+  const [sharing, setSharing] = useState(false);
   const [bulkRetry, setBulkRetry] = useState<BulkRetry | null>(null);
   const bulkRef = useRef<BulkCreateSession<Shift> | null>(null);
 
@@ -402,11 +423,16 @@ export function ShiftCalendar({
             <p className="text-xs font-bold uppercase tracking-[.2em] text-primary">MeuPlantão</p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight">Agenda de plantões</h1>
           </div>
-          <span data-tour="agenda-novo" className="inline-flex rounded-md">
-          <Button onClick={openNew} className="min-h-[44px]">
-            <Plus className="size-4" /> Novo plantão
-          </Button>
-          </span>
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <Button variant="outline" onClick={() => setSharing(true)} className="min-h-[44px] flex-1 sm:flex-none">
+              <Share2 className="size-4" /> Compartilhar escala
+            </Button>
+            <span data-tour="agenda-novo" className="inline-flex flex-1 rounded-md sm:flex-none">
+            <Button onClick={openNew} className="min-h-[44px] w-full">
+              <Plus className="size-4" /> Novo plantão
+            </Button>
+            </span>
+          </div>
         </div>
       </header>
 
@@ -856,7 +882,18 @@ export function ShiftCalendar({
         />
       )}
 
-      <PageTour id="agenda" steps={TOURS.agenda} ready={editing === false} />
+      {sharing && (
+        <ShareScheduleModal
+          year={cursor.getFullYear()}
+          monthIndex={cursor.getMonth()}
+          shifts={shifts}
+          places={places}
+          templates={templates}
+          onClose={() => setSharing(false)}
+        />
+      )}
+
+      <PageTour id="agenda" steps={TOURS.agenda} ready={editing === false && !sharing} />
     </main>
   );
 }
