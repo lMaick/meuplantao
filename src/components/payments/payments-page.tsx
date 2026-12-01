@@ -109,6 +109,34 @@ export default function PaymentsPage() {
   const [confirmation, setConfirmation] = useState<string | null>(null);
   const paymentModalRef = useRef<HTMLDivElement>(null);
   useFocusTrap(modalRow !== null, paymentModalRef);
+  // Mantém o botão Confirmar acima do teclado virtual no celular (Android Chrome).
+  const [modalViewport, setModalViewport] = useState<{ bottom: number; top: number; height: number } | null>(null);
+  const activeModalViewport = modalRow ? modalViewport : null;
+
+  useEffect(() => {
+    if (!modalRow) return;
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const sync = () => {
+      const bottom = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      if (bottom > 80) {
+        setModalViewport({
+          bottom,
+          top: Math.max(0, Math.round(vv.offsetTop)),
+          height: Math.max(220, Math.round(vv.height) - 12),
+        });
+      } else {
+        setModalViewport(null);
+      }
+    };
+    sync();
+    vv.addEventListener("resize", sync);
+    vv.addEventListener("scroll", sync);
+    return () => {
+      vv.removeEventListener("resize", sync);
+      vv.removeEventListener("scroll", sync);
+    };
+  }, [modalRow]);
   useEffect(() => {
     if (!confirmation) return;
     const timeout = window.setTimeout(() => setConfirmation(null), 3500);
@@ -473,7 +501,7 @@ export default function PaymentsPage() {
   ];
 
   return (
-    <main className="mx-auto w-full max-w-6xl space-y-8 px-4 py-8 sm:px-6 text-foreground">
+    <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6 text-foreground">
       {confirmation && (
         <div
           role="status"
@@ -484,175 +512,84 @@ export default function PaymentsPage() {
         </div>
       )}
       {/* Page Header */}
-      <header className="flex flex-col gap-2">
-        <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 w-fit">
-          <span className="size-1.5 rounded-full bg-emerald-500 inline-block animate-pulse" />
-          <span>Gestão de Recebíveis</span>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">A receber</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Acompanhe e registre os pagamentos de cada plantão realizado.
+          </p>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-4 mt-1">
-          <div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">A receber</h1>
-            <p className="mt-1 text-sm sm:text-base text-muted-foreground">
-              Acompanhe e registre os pagamentos devidos por plantão realizado.
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11 min-h-[44px] gap-2 font-medium"
-            onClick={exportCsv}
-            disabled={visible.length === 0}
-            data-tour="receber-exportar"
-          >
-            <Download className="size-4" />
-            Exportar CSV
-          </Button>
-        </div>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 min-h-[44px] gap-2 font-medium"
+          onClick={exportCsv}
+          disabled={visible.length === 0}
+          data-tour="receber-exportar"
+        >
+          <Download className="size-4" />
+          Exportar CSV
+        </Button>
       </header>
 
-      {/* Period & Place Filter Bar */}
-      <FinanceFilters
-        period={period}
-        placeId={placeId}
-        places={places}
-        onPeriodChange={setPeriod}
-        onPlaceChange={setPlaceId}
-      />
+      {/* Period & Place Filter Bar + Statement Summary */}
+      <div className="space-y-3">
+        <FinanceFilters
+          period={period}
+          placeId={placeId}
+          places={places}
+          onPeriodChange={setPeriod}
+          onPlaceChange={setPlaceId}
+        />
 
-      {/* Metric Cards / Totalizers */}
-      <section data-tour="receber-resumo" className="grid gap-4" aria-labelledby="receivables-summary-title">
-        <div>
-          <h2 id="receivables-summary-title" className="text-base font-semibold tracking-tight text-foreground">
+        <section data-tour="receber-resumo" aria-labelledby="receivables-summary-title">
+          <h2 id="receivables-summary-title" className="sr-only">
             Resumo dos recebimentos
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            O que foi combinado, o que já entrou e o que ainda falta receber.
-          </p>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-3" aria-label="Métricas financeiras do período">
-        <div className="group relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-xs transition-all duration-200 hover:shadow-md hover:border-primary/40">
-          <div className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-primary/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Total dos plantões</span>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20">
-              <WalletCards className="size-4.5" />
-            </span>
+          <div className="grid gap-3 sm:grid-cols-3" aria-label="Métricas financeiras do período">
+            <div className="rounded-2xl border border-amber-500/35 bg-amber-500/5 p-4 sm:p-5">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                <CircleAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                <span>Ainda falta receber</span>
+              </div>
+              <p className={cn("valor-sensivel mt-2.5 text-2xl font-bold tracking-tight tabular-nums sm:text-3xl", totals.balance > 0 ? "text-amber-700 dark:text-amber-400" : "text-foreground")}>
+                {money.format(totals.balance)}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {counts.atrasados > 0
+                  ? `${counts.atrasados} em atraso`
+                  : `${counts.aVencer} a vencer`}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-border/60 bg-card p-4 sm:p-5">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <ArrowDownToLine className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <span>Já recebido</span>
+              </div>
+              <p className="valor-sensivel mt-2.5 text-2xl font-bold tracking-tight tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-3xl">
+                {money.format(totals.received)}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {counts.pagos} {counts.pagos === 1 ? "plantão quitado" : "plantões quitados"}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-border/60 bg-card p-4 sm:p-5">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <WalletCards className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                <span>Total dos plantões</span>
+              </div>
+              <p className="valor-sensivel mt-2.5 text-2xl font-bold tracking-tight tabular-nums text-foreground sm:text-3xl">
+                {money.format(totals.expected)}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {rows.length} {rows.length === 1 ? "plantão realizado" : "plantões realizados"}
+              </p>
+            </div>
           </div>
-          <p className="valor-sensivel mt-3 text-2xl font-bold font-mono tracking-tight text-foreground">{money.format(totals.expected)}</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {rows.length} {rows.length === 1 ? "plantão realizado" : "plantões realizados"}
-          </p>
-        </div>
-
-        <div className="group relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-xs transition-all duration-200 hover:shadow-md hover:border-primary/40">
-          <div className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-emerald-500/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Já recebido</span>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20">
-              <ArrowDownToLine className="size-4.5" />
-            </span>
-          </div>
-          <p className="valor-sensivel mt-3 text-2xl font-bold font-mono tracking-tight text-emerald-600 dark:text-emerald-400">
-            {money.format(totals.received)}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {counts.pagos} {counts.pagos === 1 ? "plantão quitado" : "plantões quitados"}
-          </p>
-        </div>
-
-        <div className="group relative overflow-hidden rounded-2xl border border-amber-500/30 bg-amber-500/5 p-5 shadow-xs transition-all duration-200 hover:shadow-md">
-          <div className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-amber-500/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300">Ainda falta receber</span>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/20">
-              <CircleAlert className="size-4.5" />
-            </span>
-          </div>
-          <p className={cn("valor-sensivel mt-3 text-2xl font-bold font-mono tracking-tight", totals.balance > 0 ? "text-amber-600 dark:text-amber-400" : "text-foreground")}>
-            {money.format(totals.balance)}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {counts.atrasados > 0
-              ? `${counts.atrasados} em atraso`
-              : `${counts.aVencer} a vencer`}
-          </p>
-        </div>
-        </div>
-      </section>
-
-      {/* General Payment Registration Bar (Collapsible / Backward-Compatible) */}
-      <section data-tour="receber-rapido" className="rounded-2xl border border-border/80 bg-card p-5 shadow-xs">
-        <h2 className="text-base font-semibold tracking-tight">Registrar pagamento rápido</h2>
-        <form onSubmit={handleInlineSubmit} className="mt-4 grid gap-4 sm:grid-cols-[1fr_160px_170px_auto] sm:items-end">
-          <label className="grid gap-1.5 text-sm font-medium">
-            <span>Plantão com saldo em aberto</span>
-            <Select
-              className="h-11 min-h-[44px] text-base md:text-sm font-normal"
-              value={inlineShiftId}
-              onChange={(e) => {
-                setInlineShiftId(e.target.value);
-                const found = rows.find((r) => r.shift.id === e.target.value);
-                if (found) setInlineAmount(found.balance.toFixed(2));
-              }}
-            >
-              <option value="">Selecione um plantão</option>
-              {rows
-                .filter((r) => r.balance > 0)
-                .map(({ shift, placeName, balance }) => (
-                  <option key={shift.id} value={shift.id}>
-                    {formatDate(shift.data)} · {placeName} · Saldo {money.format(balance)}
-                  </option>
-                ))}
-            </Select>
-          </label>
-
-          <label className="grid gap-1.5 text-sm font-medium">
-            <span>Valor (R$)</span>
-            <Input
-              type="number"
-              min="0.01"
-              max={inlineRemaining || undefined}
-              step="0.01"
-              value={inlineAmount}
-              onChange={(e) => setInlineAmount(e.target.value)}
-              placeholder="0,00"
-              className="h-11 min-h-[44px] text-base md:text-sm font-normal"
-            />
-          </label>
-
-          <label className="grid gap-1.5 text-sm font-medium">
-            <span>Data de recebimento</span>
-            <Input
-              type="date"
-              value={inlineDate}
-              max={bahiaTodayIso()}
-              onChange={(e) => setInlineDate(e.target.value)}
-              className="h-11 min-h-[44px] text-base md:text-sm font-normal"
-            />
-          </label>
-
-          <Button
-            type="submit"
-            className="h-11 min-h-[44px] px-6 font-medium"
-            disabled={inlineButtonDisabled}
-            aria-describedby="inline-submit-hint"
-          >
-            {inlineSaving ? "Salvando..." : "Registrar"}
-          </Button>
-        </form>
-        <p
-          id="inline-submit-hint"
-          aria-live="polite"
-          className={cn("mt-2 text-sm text-muted-foreground", !(inlineButtonDisabled && inlineMissingHint) && "sr-only")}
-        >
-          {inlineButtonDisabled ? inlineMissingHint : ""}
-        </p>
-        {inlineError && (
-          <p role="alert" className="mt-3 text-sm font-medium text-destructive">
-            {inlineError}
-          </p>
-        )}
-      </section>
+        </section>
+      </div>
 
       {/* Receivables List Section */}
       <section data-tour="receber-lista" className="space-y-5" aria-labelledby="receivables-title">
@@ -759,7 +696,7 @@ export default function PaymentsPage() {
                         <p className="truncate text-sm font-semibold text-foreground">{group.responsibleName}</p>
                         <p className="text-xs text-muted-foreground">
                           {group.items.length} plantões em atraso · Total{" "}
-                          <span className="valor-sensivel font-mono font-semibold text-foreground">
+                          <span className="valor-sensivel tabular-nums font-semibold text-foreground">
                             {money.format(group.totalBalance)}
                           </span>
                         </p>
@@ -851,7 +788,7 @@ export default function PaymentsPage() {
               return (
                 <article
                   key={obligation.id}
-                  className={`flex flex-col justify-between rounded-2xl border bg-card p-5 shadow-xs transition-all hover:shadow-sm ${
+                  className={`flex flex-col justify-between rounded-2xl border bg-card p-4 sm:p-5 transition-colors ${
                     overdue
                       ? "border-destructive/40 bg-destructive/5"
                       : isPaid
@@ -899,11 +836,11 @@ export default function PaymentsPage() {
                       </div>
                       <div>
                         <dt className="text-xs text-muted-foreground">Devido</dt>
-                        <dd className="valor-sensivel mt-0.5 font-semibold font-mono text-xs sm:text-sm text-foreground">{money.format(expected)}</dd>
+                        <dd className="valor-sensivel mt-0.5 font-semibold tabular-nums text-xs sm:text-sm text-foreground">{money.format(expected)}</dd>
                       </div>
                       <div>
                         <dt className="text-xs text-muted-foreground">Recebido</dt>
-                        <dd className="valor-sensivel mt-0.5 font-semibold font-mono text-xs sm:text-sm text-emerald-600 dark:text-emerald-400">
+                        <dd className="valor-sensivel mt-0.5 font-semibold tabular-nums text-xs sm:text-sm text-emerald-600 dark:text-emerald-400">
                           {money.format(received)}
                         </dd>
                       </div>
@@ -914,7 +851,7 @@ export default function PaymentsPage() {
                       <div>
                         <p className="text-xs text-muted-foreground">Saldo restante</p>
                         <p
-                          className={`valor-sensivel text-lg font-bold font-mono tracking-tight ${
+                          className={`valor-sensivel text-lg font-bold tabular-nums tracking-tight ${
                             isPaid
                               ? "text-muted-foreground"
                               : overdue
@@ -1003,18 +940,105 @@ export default function PaymentsPage() {
         )}
       </section>
 
+      {/* General Payment Registration Bar (Collapsible / Backward-Compatible) */}
+      <section data-tour="receber-rapido" className="rounded-2xl border border-border/60 bg-card p-4 sm:p-5">
+        <h2 className="text-base font-semibold tracking-tight">Registrar pagamento rápido</h2>
+        <form onSubmit={handleInlineSubmit} className="mt-4 grid gap-4 sm:grid-cols-[1fr_160px_170px_auto] sm:items-end">
+          <label className="grid gap-1.5 text-sm font-medium">
+            <span>Plantão com saldo em aberto</span>
+            <Select
+              className="h-11 min-h-[44px] text-base md:text-sm font-normal"
+              value={inlineShiftId}
+              onChange={(e) => {
+                setInlineShiftId(e.target.value);
+                const found = rows.find((r) => r.shift.id === e.target.value);
+                if (found) setInlineAmount(found.balance.toFixed(2));
+              }}
+            >
+              <option value="">Selecione um plantão</option>
+              {rows
+                .filter((r) => r.balance > 0)
+                .map(({ shift, placeName, balance }) => (
+                  <option key={shift.id} value={shift.id}>
+                    {formatDate(shift.data)} · {placeName} · Saldo {money.format(balance)}
+                  </option>
+                ))}
+            </Select>
+          </label>
+
+          <label className="grid gap-1.5 text-sm font-medium">
+            <span>Valor (R$)</span>
+            <Input
+              type="number"
+              min="0.01"
+              max={inlineRemaining || undefined}
+              step="0.01"
+              value={inlineAmount}
+              onChange={(e) => setInlineAmount(e.target.value)}
+              placeholder="0,00"
+              className="h-11 min-h-[44px] text-base md:text-sm font-normal"
+            />
+          </label>
+
+          <label className="grid gap-1.5 text-sm font-medium">
+            <span>Data de recebimento</span>
+            <Input
+              type="date"
+              value={inlineDate}
+              max={bahiaTodayIso()}
+              onChange={(e) => setInlineDate(e.target.value)}
+              className="h-11 min-h-[44px] text-base md:text-sm font-normal"
+            />
+          </label>
+
+          <Button
+            type="submit"
+            className="h-11 min-h-[44px] rounded-xl px-6 font-medium"
+            disabled={inlineButtonDisabled}
+            aria-describedby="inline-submit-hint"
+          >
+            {inlineSaving ? "Salvando..." : "Registrar"}
+          </Button>
+        </form>
+        <p
+          id="inline-submit-hint"
+          aria-live="polite"
+          className={cn("mt-2 text-sm text-muted-foreground", !(inlineButtonDisabled && inlineMissingHint) && "sr-only")}
+        >
+          {inlineButtonDisabled ? inlineMissingHint : ""}
+        </p>
+        {inlineError && (
+          <p role="alert" className="mt-3 text-sm font-medium text-destructive">
+            {inlineError}
+          </p>
+        )}
+      </section>
+
       {/* Quick-Action "Receber" Modal / Mobile Drawer (z-50) */}
       {modalRow && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
+          style={
+            activeModalViewport
+              ? { paddingBottom: `${activeModalViewport.bottom}px`, paddingTop: `${activeModalViewport.top}px` }
+              : undefined
+          }
           role="dialog"
           aria-modal="true"
           aria-labelledby="payment-modal-title"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !modalSaving) closePaymentModal();
+          }}
           onKeyDown={(e) => {
             if (e.key === "Escape" && !modalSaving) closePaymentModal();
           }}
         >
-          <div ref={paymentModalRef} tabIndex={-1} className="w-full max-w-md rounded-t-2xl border border-border bg-card p-5 sm:p-6 shadow-xl text-card-foreground sm:rounded-2xl pb-[max(1.5rem,env(safe-area-inset-bottom))] animate-in fade-in duration-200">
+          <div
+            ref={paymentModalRef}
+            tabIndex={-1}
+            className="max-h-folha overflow-y-auto w-full max-w-md rounded-t-2xl border border-border bg-card p-5 sm:p-6 shadow-xl text-card-foreground sm:rounded-2xl pb-[max(1.5rem,env(safe-area-inset-bottom))] animate-in fade-in duration-200"
+            style={activeModalViewport ? { maxHeight: `${activeModalViewport.height}px` } : undefined}
+          >
             {/* Mobile drag handle indicator */}
             <div className="mx-auto mb-3 h-1 w-12 rounded-full bg-muted-foreground/30 sm:hidden" />
 

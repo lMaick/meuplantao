@@ -179,12 +179,8 @@ export default function PlacesPage() {
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 text-foreground sm:px-8 sm:py-10">
       <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 w-fit">
-            <span className="size-1.5 rounded-full bg-emerald-500 inline-block animate-pulse" />
-            <span>Unidades de Atendimento</span>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground mt-1">Locais de trabalho</h1>
-          <p className="mt-1 text-sm sm:text-base text-muted-foreground">Cadastre hospitais, UPAs e clínicas onde você dá plantão.</p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Locais de trabalho</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Cadastre hospitais, UPAs e clínicas onde você dá plantão.</p>
         </div>
         <Button
           onClick={startCreate}
