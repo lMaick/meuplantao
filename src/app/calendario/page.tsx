@@ -83,6 +83,12 @@ export default function CalendarPage() {
         >
           Locais de trabalho
         </Link>
+        <Link
+          href="/configuracoes#agenda"
+          className="py-2 text-muted-foreground transition-colors hover:text-foreground hover:underline"
+        >
+          Google Agenda
+        </Link>
       </nav>
       <ShiftCalendar initialShifts={data.shifts} places={data.places} />
     </>
