@@ -121,7 +121,7 @@ export function resolveAiProviderConfig(
     return {
       provider: "gemini",
       apiKey: geminiKey,
-      model: env.AI_IMPORT_GEMINI_MODEL?.trim() || "gemini-2.5-flash",
+      model: env.AI_IMPORT_GEMINI_MODEL?.trim() || "gemini-2.5-flash-lite",
     };
   }
   const openRouterKey = env.OPENROUTER_API_KEY?.trim();
@@ -129,7 +129,7 @@ export function resolveAiProviderConfig(
     return {
       provider: "openrouter",
       apiKey: openRouterKey,
-      model: env.AI_IMPORT_OPENROUTER_MODEL?.trim() || "google/gemini-2.5-flash",
+      model: env.AI_IMPORT_OPENROUTER_MODEL?.trim() || "google/gemini-2.5-flash-lite",
     };
   }
   return null;
