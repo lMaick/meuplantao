@@ -38,7 +38,7 @@ function compliantSecurityMocks(options = {}) {
     effectiveColumnPrivs: c.effectiveColumnPrivs || [],
   };
 
-  const contractVersion = options.contractVersion !== undefined ? options.contractVersion : "1.5.0";
+  const contractVersion = options.contractVersion !== undefined ? options.contractVersion : "1.6.0";
   const contractMissingTable = options.contractMissingTable === true;
   const contractMissingRow = options.contractMissingRow === true;
 

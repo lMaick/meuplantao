@@ -27,7 +27,7 @@ export default function PrivacidadePage() {
         </p>
         <p>
           Dentro da sua central, você pode registrar plantões, locais de trabalho, contatos de
-          escala/repasse, valores previstos e conciliações de pagamento. Todos esses registros ficam
+          escala/repasse, valores previstos, custos, adicionais e comprovantes de pagamento. Todos esses registros ficam
           estritamente associados ao seu identificador individual de usuário.
         </p>
       </LegalSection>

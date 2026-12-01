@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -40,6 +41,14 @@ import {
 } from "@/lib/shifts/handoffs-dal";
 import { cn } from "cn";
 
+const ShiftCostsCard = dynamic(
+  () => import("@/components/shifts/shift-costs-card").then(module => module.ShiftCostsCard),
+  { loading: () => <CardSkeleton lines={2} /> },
+);
+const PaymentReceipt = dynamic(
+  () => import("@/components/payments/payment-receipt").then(module => module.PaymentReceipt),
+);
+
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const fmtDate = (v: string) => new Date(`${v}T12:00:00`).toLocaleDateString("pt-BR");
 const labels = { agendado: "Agendado", realizado: "Realizado", cancelado: "Cancelado" } as const;
@@ -65,6 +74,7 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
   const [notice, setNotice] = useState("");
   const [paywallOpen, setPaywallOpen] = useState(false);
   const router = useRouter();
+  const paymentId = useSearchParams().get("pagamento");
   const isTwa = useIsTwa();
   const { trial } = useSubscription();
   // Trava síncrona: `busy` só muda no próximo render, e dois toques seguidos passariam.
@@ -111,6 +121,14 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
       void load(p.id);
     });
   }, [params]);
+
+  useEffect(() => {
+    if (state !== "ready") return;
+    // Links antigos da ficha usavam #pagamento-<id>.
+    const target = paymentId ? `pagamento-${paymentId}` : window.location.hash.slice(1).split("#")[0];
+    if (!target.startsWith("pagamento-")) return;
+    document.getElementById(target)?.scrollIntoView({ block: "center" });
+  }, [state, id, paymentId]);
 
   async function cancelPaymentAction(payment: Payment) {
     if (!confirm(`Deseja cancelar o pagamento de ${brl.format(Number(payment.valor))}?`)) return;
@@ -494,6 +512,10 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
         onRequireEntitlement={ensureCanMutate}
       />
 
+      {shift.status !== "cancelado" && (
+        <ShiftCostsCard key={shift.id} shift={shift} onRequireEntitlement={ensureCanMutate} />
+      )}
+
       {/* Seção Financeira e Progresso */}
       {shift.status !== "realizado" ? (
         <Card className="p-5">
@@ -578,7 +600,7 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
             ) : (
               <div className="divide-y divide-border rounded-xl border border-border overflow-hidden">
                 {detail.payments.map((p) => (
-                  <div className="flex items-center justify-between p-3.5 text-sm bg-card" key={p.id}>
+                  <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 text-sm bg-card" id={`pagamento-${p.id}`} key={p.id}>
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
                         <CreditCard className="size-4 text-muted-foreground" />
@@ -600,6 +622,9 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
                         {busy === p.id ? "Cancelando..." : "Cancelar pagamento"}
                       </Button>
                     )}
+                    <div className="w-full">
+                      <PaymentReceipt paymentId={p.id} readOnly={p.status === "cancelado"} onRequireEntitlement={ensureCanMutate} />
+                    </div>
                   </div>
                 ))}
               </div>
