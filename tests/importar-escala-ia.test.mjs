@@ -78,18 +78,18 @@ test("resolveAiProviderConfig prioriza Gemini, faz fallback para OpenRouter e fa
   assert.deepEqual(openRouter, {
     provider: "openrouter",
     apiKey: "or-test",
-    model: "google/gemini-2.5-flash",
+    model: "google/gemini-2.5-flash-lite",
   });
 
   const gemini = resolveAiProviderConfig({
     GEMINI_API_KEY: "gem-test",
     OPENROUTER_API_KEY: "or-test",
-    AI_IMPORT_GEMINI_MODEL: "gemini-2.5-flash-lite",
+    AI_IMPORT_GEMINI_MODEL: "gemini-3.1-flash-lite",
   });
   assert.deepEqual(gemini, {
     provider: "gemini",
     apiKey: "gem-test",
-    model: "gemini-2.5-flash-lite",
+    model: "gemini-3.1-flash-lite",
   });
 });
 
