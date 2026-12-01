@@ -14,6 +14,7 @@ import {
   ChevronRight,
   Clock3,
   Copy,
+  FileSpreadsheet,
   Moon,
   Pencil,
   Plus,
@@ -60,6 +61,24 @@ const ShareScheduleModal = dynamic(
           <div className="h-6 w-1/2 rounded-lg bg-muted" />
           <div className="h-40 rounded-xl bg-muted" />
           <div className="h-11 rounded-lg bg-muted" />
+        </div>
+      </div>
+    ),
+  },
+);
+
+// Janela de importação Excel só baixa o leitor de planilhas quando a pessoa abre.
+const ImportScheduleModal = dynamic(
+  () => import("@/components/shifts/import-schedule-modal").then((module) => module.ImportScheduleModal),
+  {
+    ssr: false,
+    loading: () => (
+      <div role="status" className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 sm:items-center">
+        <div className="w-full max-w-2xl animate-pulse space-y-3 rounded-t-2xl border border-border bg-card p-5 sm:rounded-2xl">
+          <span className="sr-only">Abrindo a importação de escala…</span>
+          <div className="h-6 w-1/2 rounded-lg bg-muted" />
+          <div className="h-36 rounded-2xl bg-muted" />
+          <div className="h-11 rounded-xl bg-muted" />
         </div>
       </div>
     ),
@@ -215,6 +234,7 @@ export function ShiftCalendar({
 
   const [draft, setDraft] = useState<ShiftDraft | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [bulkRetry, setBulkRetry] = useState<BulkRetry | null>(null);
   const bulkRef = useRef<BulkCreateSession<Shift> | null>(null);
 
@@ -437,10 +457,13 @@ export function ShiftCalendar({
             <CalendarDays className="size-4 shrink-0 text-primary" aria-hidden="true" />
             <span>Google Agenda</span>
           </Link>
+          <Button variant="outline" onClick={() => setImporting(true)} className="min-h-[44px] flex-1 rounded-xl border-border/70 bg-card sm:flex-none">
+            <FileSpreadsheet className="size-4" /> Importar Excel
+          </Button>
           <Button variant="outline" onClick={() => setSharing(true)} className="min-h-[44px] flex-1 rounded-xl border-border/70 bg-card sm:flex-none">
             <Share2 className="size-4" /> Compartilhar escala
           </Button>
-          <span data-tour="agenda-novo" className="inline-flex flex-1 rounded-xl sm:flex-none">
+          <span data-tour="agenda-novo" className="inline-flex w-full rounded-xl sm:w-auto">
             <Button onClick={openNew} className="min-h-[44px] w-full rounded-xl font-semibold">
               <Plus className="size-4" /> Novo plantão
             </Button>
@@ -905,7 +928,33 @@ export function ShiftCalendar({
         />
       )}
 
-      <PageTour id="agenda" steps={TOURS.agenda} ready={editing === false && !sharing} />
+      {importing && (
+        <ImportScheduleModal
+          year={cursor.getFullYear()}
+          monthIndex={cursor.getMonth()}
+          shifts={shifts}
+          places={places}
+          templates={templates}
+          onPlaceCreated={addPlace}
+          onImported={(created) => {
+            if (created.length === 0) return;
+            setShifts((list) => {
+              const seen = new Set(list.map((s) => s.id));
+              const fresh = created.filter((s) => !seen.has(s.id));
+              return [...fresh.reverse(), ...list];
+            });
+            const earliest = [...created].sort((a, b) => a.data.localeCompare(b.data))[0];
+            if (earliest && /^\d{4}-\d{2}-\d{2}$/.test(earliest.data)) {
+              const [y, m] = earliest.data.split("-").map(Number);
+              setCursor(new Date(y, m - 1, 1));
+              setSelected(earliest.data);
+            }
+          }}
+          onClose={() => setImporting(false)}
+        />
+      )}
+
+      <PageTour id="agenda" steps={TOURS.agenda} ready={editing === false && !sharing && !importing} />
     </main>
   );
 }
