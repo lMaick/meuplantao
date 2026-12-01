@@ -458,7 +458,7 @@ export function ShiftCalendar({
             <span>Google Agenda</span>
           </Link>
           <Button variant="outline" onClick={() => setImporting(true)} className="min-h-[44px] flex-1 rounded-xl border-border/70 bg-card sm:flex-none">
-            <FileSpreadsheet className="size-4" /> Importar Excel
+            <FileSpreadsheet className="size-4" /> Importar escala
           </Button>
           <Button variant="outline" onClick={() => setSharing(true)} className="min-h-[44px] flex-1 rounded-xl border-border/70 bg-card sm:flex-none">
             <Share2 className="size-4" /> Compartilhar escala

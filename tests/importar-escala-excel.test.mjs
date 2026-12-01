@@ -504,7 +504,7 @@ test("readSpreadsheetBytes lê .xlsx real, .xls BIFF8 binário, .xls HTML, .xls 
 test("contrato de UI, segurança, lazy-loading e ergonomia móvel da importação", () => {
   const calendar = read("src/components/shifts/shift-calendar.tsx");
   assert.match(calendar, /const ImportScheduleModal = dynamic\(/);
-  assert.match(calendar, /Importar Excel/);
+  assert.match(calendar, /Importar escala/);
   assert.match(calendar, /ready=\{editing === false && !sharing && !importing\}/);
 
   const modal = read("src/components/shifts/import-schedule-modal.tsx");
