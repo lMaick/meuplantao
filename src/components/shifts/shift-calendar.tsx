@@ -45,6 +45,8 @@ import { useHolidayPrefs } from "@/lib/preferences/use-preferences";
 import { UFS } from "@/lib/preferences/holiday-prefs";
 import { buildRecentPresets, matchesPreset, type ShiftPreset } from "@/lib/shifts/recent-presets";
 import { createShiftTemplate, listShiftTemplates, templateColors, type TemplateColor, type ShiftTemplate } from "@/lib/shifts/templates";
+import { HANDOFF_KIND_SHORT, isPendingHandoff } from "@/lib/shifts/handoff";
+import { listShiftHandoffs, type ShiftHandoff } from "@/lib/shifts/handoffs-dal";
 import { getCachedResource } from "@/lib/cache/data-cache";
 import { PageTour } from "@/components/tour/page-tour";
 import { TOURS } from "@/lib/tour/steps";
@@ -224,6 +226,8 @@ export function ShiftCalendar({
   const templateById = useMemo(() => new Map(templates.map((item) => [item.id, item])), [templates]);
   const [contacts, setContacts] = useState<Contact[]>(() => getCachedResource<Contact[]>("contacts") ?? []);
   const [obligations, setObligations] = useState<Obligation[]>(() => getCachedResource<Obligation[]>("obligations") ?? []);
+  const [handoffs, setHandoffs] = useState<ShiftHandoff[]>(() => getCachedResource<ShiftHandoff[]>("shift_handoffs") ?? []);
+  const handoffByShiftId = useMemo(() => new Map(handoffs.map((h) => [h.shift_id, h])), [handoffs]);
   const [filter, setFilter] = useState<ShiftStatus | "todos">("todos");
   const [editing, setEditing] = useState<Shift | null | false>(
     initialOpen || query.get("novo") === "1" ? null : false
@@ -273,13 +277,16 @@ export function ShiftCalendar({
   }
 
   useEffect(() => {
-    void Promise.all([listContacts(), listObligations()]).then(([nextContacts, nextObligations]) => {
-      setContacts(nextContacts);
-      setObligations(nextObligations);
-      const editId = query.get("editar");
-      const editShift = editId ? initialShifts.find((shift) => shift.id === editId) : undefined;
-      if (editShift) setEditing(editShift);
-    });
+    void Promise.all([listContacts(), listObligations(), listShiftHandoffs()]).then(
+      ([nextContacts, nextObligations, nextHandoffs]) => {
+        setContacts(nextContacts);
+        setObligations(nextObligations);
+        setHandoffs(nextHandoffs);
+        const editId = query.get("editar");
+        const editShift = editId ? initialShifts.find((shift) => shift.id === editId) : undefined;
+        if (editShift) setEditing(editShift);
+      },
+    );
   }, [initialShifts, query]);
 
   const days = useMemo(() => {
@@ -788,6 +795,7 @@ export function ShiftCalendar({
             ) : (
               selectedShifts.map((s) => {
                 const template = s.template_id ? templateById.get(s.template_id) : undefined;
+                const handoff = handoffByShiftId.get(s.id);
                 const isNight = s.hora_inicio >= "18:00" || s.hora_inicio < "06:00";
                 const obl = obligations.find((item) => item.shift_id === s.id);
                 const saldo = obl ? Math.max(0, Number(obl.saldo ?? 0)) : null;
@@ -844,7 +852,7 @@ export function ShiftCalendar({
                     </div>
 
                     <div className="flex items-center justify-between border-t border-border/50 pt-2">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <Badge
                           tone={
                             s.status === "realizado"
@@ -861,6 +869,14 @@ export function ShiftCalendar({
                           <span className="rounded-md border border-emerald-500/20 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                             Quitado
                           </span>
+                        )}
+                        {handoff && (
+                          <Badge
+                            variant={isPendingHandoff(handoff) ? "warning" : "info"}
+                            dot={isPendingHandoff(handoff)}
+                          >
+                            {HANDOFF_KIND_SHORT[handoff.kind]} · {handoff.colleague_name}
+                          </Badge>
                         )}
                       </div>
                       <div className="flex items-center gap-3">
