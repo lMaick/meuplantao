@@ -902,11 +902,17 @@ export default function PaymentsPage() {
                           .map((payment) => (
                             <div
                               key={payment.id}
-                              className="flex items-center justify-between rounded-lg bg-background px-3 py-1.5 text-xs text-muted-foreground"
+                              className="flex flex-wrap items-center justify-between gap-x-2 rounded-lg bg-background px-3 py-1.5 text-xs text-muted-foreground"
                             >
                               <span>
                                 <span className="valor-sensivel">{money.format(Number(payment.valor))}</span> em {formatDate(payment.data_pagamento)}
                               </span>
+                              <Link
+                                href={`/calendario/plantao/${shift.id}#pagamento-${payment.id}`}
+                                className="inline-flex min-h-[44px] items-center text-primary hover:underline"
+                              >
+                                Comprovante
+                              </Link>
                               <Button
                                 type="button"
                                 variant="ghost"

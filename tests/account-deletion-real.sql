@@ -25,6 +25,7 @@ declare
   v_shift uuid;
   v_obligation uuid;
   v_checkout uuid;
+  v_payment uuid;
 begin
   foreach v_user in array array[
     '00000000-0000-0000-0000-0000000000d1'::uuid,
@@ -47,7 +48,12 @@ begin
     -- A obrigação do plantão realizado nasce pelo gatilho existente.
     select id into strict v_obligation from public.obligations where shift_id = v_shift;
     insert into public.payments (user_id, obligation_id, valor, data_pagamento)
-      values (v_user, v_obligation, 800, current_date - 1);
+      values (v_user, v_obligation, 800, current_date - 1) returning id into v_payment;
+    insert into public.payment_receipts (payment_id, user_id, mime, content)
+      values (v_payment, v_user, 'application/pdf', decode('255044462d','hex'));
+    insert into public.shift_costs
+      (shift_id, user_id, transport, meals, deductions, night_percent, holiday_percent, holiday_minutes)
+      values (v_shift, v_user, 10, 20, 0, 20, 100, 60);
     insert into public.payments (user_id, obligation_id, valor, data_pagamento)
       values (v_user, v_obligation, 100, current_date - 1);
     update public.payments set status = 'cancelado' where obligation_id = v_obligation and valor = 100;
@@ -99,6 +105,25 @@ end $$;
 create temp table before_b as
   select pg_temp.rows_of('00000000-0000-0000-0000-0000000000d2') as total;
 select pg_temp.must((select total from before_b) >= 14, 'massa de teste criada');
+
+-- As duas contas têm registros iguais. A sessão A só consegue ler os seus.
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d1', true);
+select pg_temp.must((select count(*) from public.payment_receipts) = 1, 'um comprovante visível');
+select pg_temp.must((select count(*) from public.shift_costs) = 1, 'um custo visível');
+update public.shift_costs set meals = 24.50 where user_id = auth.uid();
+select pg_temp.must((select meals from public.shift_costs) = 24.50, 'edição dos custos');
+update public.payment_receipts set mime = 'image/jpeg', content = decode('ffd8ff00','hex') where user_id = auth.uid();
+select pg_temp.must((select mime from public.payment_receipts) = 'image/jpeg', 'substituição do comprovante');
+delete from public.payment_receipts where user_id = auth.uid();
+select pg_temp.must(not exists (select from public.payment_receipts), 'comprovante removido');
+insert into public.payment_receipts (payment_id, user_id, mime, content)
+  select id, user_id, 'application/pdf', decode('255044462d','hex')
+  from public.payments where user_id = auth.uid() and status = 'registrado';
+select pg_temp.must((select count(*) from public.payment_receipts) = 1, 'novo comprovante salvo');
+select pg_temp.must(not has_table_privilege('anon', 'public.payment_receipts', 'SELECT'), 'visitante sem acesso a arquivos');
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
 
 -- 1. Usuário comum e visitante não executam a função.
 select pg_temp.must(not has_function_privilege('authenticated', 'public.delete_account(uuid)', 'EXECUTE'), 'authenticated sem EXECUTE');
@@ -159,6 +184,6 @@ select pg_temp.must(
   not (public.delete_account('00000000-0000-0000-0000-0000000000d1')->>'deleted')::boolean,
   'segunda exclusão não faz nada');
 
-select pg_temp.must((select contract_version from public.schema_contract where id = 1) = '1.5.0', 'contrato 1.5.0');
+select pg_temp.must((select contract_version from public.schema_contract where id = 1) = '1.6.0', 'contrato 1.6.0');
 
 rollback;
