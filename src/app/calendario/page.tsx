@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { ShiftCalendar } from "@/components/shifts/shift-calendar";
@@ -65,32 +64,5 @@ export default function CalendarPage() {
     );
   }
 
-  return (
-    <>
-      <nav
-        aria-label="Acesso rápido"
-        className="flex gap-6 border-b border-border/40 bg-card/50 px-5 py-3 text-sm"
-      >
-        <Link
-          href="/dashboard"
-          className="py-2 text-muted-foreground transition-colors hover:text-foreground hover:underline"
-        >
-          Resumo
-        </Link>
-        <Link
-          href="/locais"
-          className="py-2 text-muted-foreground transition-colors hover:text-foreground hover:underline"
-        >
-          Locais de trabalho
-        </Link>
-        <Link
-          href="/configuracoes#agenda"
-          className="py-2 text-muted-foreground transition-colors hover:text-foreground hover:underline"
-        >
-          Google Agenda
-        </Link>
-      </nav>
-      <ShiftCalendar initialShifts={data.shifts} places={data.places} />
-    </>
-  );
+  return <ShiftCalendar initialShifts={data.shifts} places={data.places} />;
 }

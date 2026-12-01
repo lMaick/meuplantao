@@ -76,3 +76,15 @@ test("o formulário mostra os atalhos só em plantão novo, sem cópia nem reenv
   const apply = calendar.slice(calendar.indexOf("function applyPreset"), calendar.indexOf("const showPresets"));
   assert.doesNotMatch(apply, /setDataValue/);
 });
+
+test("Agenda limpa: sem barra de acesso rápido redundante, turnos em 1 toque e sem rotate-90", () => {
+  const page = read("src/app/calendario/page.tsx");
+  assert.doesNotMatch(page, /aria-label="Acesso rápido"/);
+
+  const calendar = read("src/components/shifts/shift-calendar.tsx");
+  assert.match(calendar, /href="\/configuracoes#agenda"/);
+  assert.match(calendar, /aria-labelledby="shift-templates-label"/);
+  assert.doesNotMatch(calendar, /rotate-90/);
+  assert.match(calendar, /window\.visualViewport/);
+  assert.match(calendar, /paddingBottom:/);
+});
