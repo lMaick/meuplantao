@@ -155,8 +155,8 @@ describe("computeMonthlyWorkload", () => {
   });
 });
 
-describe("Contrato visual do WellnessCard e integração no Dashboard", () => {
-  test("WellnessCard não exibe dados financeiros nem oklch cru e usa tokens do Chrome 103", () => {
+describe("Contrato visual do WellnessCard e integração no Histórico", () => {
+  test("WellnessCard não exibe dados financeiros nem oklch cru, é recolhível e usa tokens do Chrome 103", () => {
     const card = read("src/components/dashboard/wellness-card.tsx");
 
     assert.match(card, /Bem-estar e carga horária/);
@@ -164,6 +164,7 @@ describe("Contrato visual do WellnessCard e integração no Dashboard", () => {
     assert.match(card, /Ritmo equilibrado/);
     assert.match(card, /Rotina intensa/);
     assert.match(card, /Atenção ao descanso/);
+    assert.match(card, /aria-expanded=\{expanded\}/);
     assert.match(card, /border-warning\/30 bg-warning\/10/);
     assert.match(card, /motion-reduce:transition-none/);
 
@@ -172,11 +173,20 @@ describe("Contrato visual do WellnessCard e integração no Dashboard", () => {
     assert.doesNotMatch(card, /oklch\(/);
   });
 
-  test("Dashboard integra WellnessCard com filtro de local sem quebrar ordem ou tours", () => {
+  test("Histórico integra WellnessCard com filtro de local e Início fica enxuto sem ele", () => {
+    const history = read("src/app/historico/history-view.tsx");
+    assert.match(history, /<WellnessCard/);
+    assert.match(history, /placeFiltered=\{place !== "todos"\}/);
+
     const dashboard = read("src/components/dashboard/dashboard.tsx");
-    assert.match(dashboard, /<WellnessCard/);
-    assert.match(dashboard, /placeFiltered=\{placeId !== ALL_PLACES\}/);
+    assert.doesNotMatch(dashboard, /<WellnessCard/);
     assert.match(dashboard, /data-tour="inicio-resumo"/);
     assert.match(dashboard, /data-tour="inicio-pendentes"/);
+    // Filtros ficam logo acima dos indicadores que eles filtram
+    assert.ok(
+      dashboard.indexOf("<FinanceFilters") > -1 &&
+        dashboard.indexOf("<FinanceFilters") < dashboard.indexOf('data-tour="inicio-resumo"'),
+      "FinanceFilters deve aparecer antes do resumo financeiro"
+    );
   });
 });

@@ -18,6 +18,7 @@ import { Input, Select, FinancialStatusBadge } from "@/components/ui/primitives"
 import { StatCard } from "@/components/ui/stat-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { HistorySkeleton } from "@/components/ui/skeletons";
+import { WellnessCard } from "@/components/dashboard/wellness-card";
 import type { Contact } from "@/lib/contacts";
 import type { Place } from "@/lib/places";
 import type { Shift } from "@/lib/shifts";
@@ -42,6 +43,8 @@ type StatusFilter = "todos" | Shift["status"];
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const date = (value: string) =>
   new Intl.DateTimeFormat("pt-BR").format(new Date(`${value}T12:00:00`));
+const bahiaDate = (value = new Date()) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia" }).format(value);
 
 export default function HistoryView({
   shifts,
@@ -155,12 +158,8 @@ export default function HistoryView({
         {/* Header with Title and CSV Export */}
         <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 w-fit">
-              <span className="size-1.5 rounded-full bg-emerald-500 inline-block animate-pulse" />
-              <span>Extrato Consolidado</span>
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground mt-1">
-              Histórico financeiro
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              Histórico
             </h1>
             <p className="text-sm sm:text-base text-muted-foreground">
               Acompanhe o previsto, o recebido e o saldo de cada plantão.
@@ -296,6 +295,12 @@ export default function HistoryView({
         </section>
 
         {/* Shifts List / Table Section */}
+        <WellnessCard
+          shifts={place === "todos" ? shifts : shifts.filter((item) => item.place_id === place)}
+          todayIso={bahiaDate()}
+          placeFiltered={place !== "todos"}
+        />
+
         <section className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-xs">
           {/* Header Bar with Count and Clear Filters */}
           <div className="flex items-center justify-between border-b border-border px-4 py-3 text-sm text-muted-foreground">

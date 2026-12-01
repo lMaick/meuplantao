@@ -90,7 +90,7 @@ function BrandLogo({
       <span className="flex shrink-0 items-center gap-1.5 font-bold tracking-tight text-foreground">
         {label}
         {showStatus && (
-          <span className="size-1.5 shrink-0 rounded-full bg-emerald-500 inline-block animate-pulse" />
+          <span className="size-1.5 shrink-0 rounded-full bg-emerald-500 inline-block" aria-hidden="true" />
         )}
       </span>
     </span>
@@ -238,9 +238,9 @@ function AppShellInner({ children }: { children: ReactNode }) {
     // MAI-115: o offset da sidebar (256px) vive como padding no container raiz.
     // O <main> em fluxo normal ocupa exatamente a largura disponível — sem o
     // cálculo quebrado de lg:ml-64 + w-full (100vw + 256px) que cortava a direita.
-    <div className="min-h-screen bg-muted/30 lg:pl-64">
+    <div className="min-h-screen bg-background lg:pl-64">
       {/* Desktop Sidebar (z-30) */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border/80 bg-background/95 backdrop-blur-md px-4 py-5 lg:flex overflow-y-auto overflow-x-hidden">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border/60 bg-card/95 backdrop-blur-md px-4 py-5 lg:flex overflow-y-auto overflow-x-hidden">
         <Link
           href="/dashboard"
           className="mb-3 flex min-w-0 items-center gap-3 px-2 text-lg font-bold tracking-tight text-foreground focus-visible:outline-ring group shrink-0"
@@ -270,7 +270,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
               className={cn(
                 "flex min-h-[44px] shrink-0 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all",
                 active(href)
-                  ? "bg-primary/10 font-semibold text-primary border-l-2 border-primary shadow-xs"
+                  ? "bg-primary/10 font-semibold text-primary"
                   : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
               )}
             >
@@ -290,7 +290,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
               className={cn(
                 "flex min-h-[44px] shrink-0 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all",
                 active(href)
-                  ? "bg-primary/10 font-semibold text-primary border-l-2 border-primary shadow-xs"
+                  ? "bg-primary/10 font-semibold text-primary"
                   : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
               )}
             >
@@ -413,7 +413,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
 
       {/* Mobile Bottom Navigation Bar (z-30): 2 abas, "+" grande no meio, 2 abas */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(4.25rem+env(safe-area-inset-bottom,0px))] grid-cols-5 border-t border-border/80 bg-background/95 px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_-1px_3px_rgba(0,0,0,0.05)] backdrop-blur-md lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(4.25rem+env(safe-area-inset-bottom,0px))] grid-cols-5 border-t border-border/60 bg-card/95 px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_-1px_2px_rgba(0,0,0,0.04)] backdrop-blur-md lg:hidden"
         aria-label="Navegação móvel"
       >
         {[primary[0], primary[1], null, primary[2], primary[3]].map((item) => {

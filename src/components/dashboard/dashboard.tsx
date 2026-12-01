@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDownToLine,
-  ArrowUpRight,
   Calendar,
   CalendarDays,
+  ChevronRight,
   CircleAlert,
   Hospital,
   Moon,
@@ -23,7 +23,6 @@ import { isOverdue, listObligations, type Obligation } from "@/lib/obligations";
 import { getCachedResource } from "@/lib/cache/data-cache";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DashboardSkeleton } from "@/components/ui/skeletons";
 import { FinanceFilters } from "@/components/finance/finance-filters";
@@ -40,7 +39,6 @@ import { DashboardAlerts } from "@/components/dashboard/dashboard-alerts";
 import { PendingConfirmation } from "@/components/dashboard/pending-confirmation";
 import { NextShiftCard } from "@/components/dashboard/next-shift-card";
 import { WeekStrip } from "@/components/dashboard/week-strip";
-import { WellnessCard } from "@/components/dashboard/wellness-card";
 import { findNextShift } from "@/lib/dashboard/next-shift";
 import { DashboardGuide } from "@/components/tour/dashboard-guide";
 import { cn } from "cn";
@@ -228,19 +226,53 @@ export function Dashboard() {
     );
   }
 
+  const paymentsHref = (filter: "todos" | "pagos" | "atrasados") => {
+    const params = new URLSearchParams({ filter, period });
+    if (placeId !== ALL_PLACES) params.set("placeId", placeId);
+    return `/pagamentos?${params.toString()}`;
+  };
+
   const kpis = [
-    { label: "A receber", value: data.due, Icon: WalletCards, money: true, tone: "primary" },
-    { label: receivedLabel(period), value: data.received, Icon: ArrowDownToLine, money: true, tone: "success" },
-    { label: "Em atraso", value: data.overdue, Icon: CircleAlert, money: true, tone: data.overdue > 0 ? "danger" : "muted" },
-    { label: "Próximos 7 dias", value: data.upcoming.length, Icon: CalendarDays, money: false, tone: "info" },
+    {
+      label: "A receber",
+      value: data.due,
+      Icon: WalletCards,
+      money: true,
+      tone: "primary",
+      href: paymentsHref("todos"),
+    },
+    {
+      label: receivedLabel(period),
+      value: data.received,
+      Icon: ArrowDownToLine,
+      money: true,
+      tone: "success",
+      href: paymentsHref("pagos"),
+    },
+    {
+      label: "Em atraso",
+      value: data.overdue,
+      Icon: CircleAlert,
+      money: true,
+      tone: data.overdue > 0 ? "danger" : "muted",
+      href: paymentsHref("atrasados"),
+    },
+    {
+      label: "Próximos 7 dias",
+      value: data.upcoming.length,
+      Icon: CalendarDays,
+      money: false,
+      tone: "info",
+      href: "/calendario",
+    },
   ] as const;
 
-  const toneClasses = {
-    primary: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-    success: "bg-teal-500/10 text-teal-700 dark:text-teal-300",
-    danger: "bg-destructive/10 text-destructive",
-    muted: "bg-muted text-muted-foreground",
-    info: "bg-sky-500/10 text-sky-700 dark:text-sky-300",
+  const iconToneClasses = {
+    primary: "text-emerald-700 dark:text-emerald-400",
+    success: "text-teal-700 dark:text-teal-400",
+    danger: "text-destructive",
+    muted: "text-muted-foreground",
+    info: "text-sky-700 dark:text-sky-400",
   } as const;
 
   const isNewUser = shifts.length === 0 && places.length === 0;
@@ -252,113 +284,81 @@ export function Dashboard() {
     // Celular: o topo do AppShell já mostra saudação e data; o título aqui fica
     // só para leitores de tela e para o computador.
     <div className="w-full min-w-0 max-w-7xl mx-auto px-4 py-6 text-foreground sm:px-8 space-y-6 lg:space-y-8">
-        <header className="flex items-center justify-between gap-4">
-          <h1 className="sr-only lg:not-sr-only lg:text-3xl lg:font-extrabold lg:tracking-tight lg:text-foreground">Início</h1>
-          <Button variant="outline" size="sm" onClick={() => void load({ background: true, force: true })} className="hidden min-h-[44px] rounded-xl font-medium border-border/80 shadow-xs hover:border-primary/40 lg:inline-flex">
-            <RefreshCw className="mr-2 size-4" />
-            Atualizar
-          </Button>
-        </header>
+      <header className="flex items-center justify-between gap-4">
+        <h1 className="sr-only lg:not-sr-only lg:text-3xl lg:font-bold lg:tracking-tight lg:text-foreground">Início</h1>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => void load({ background: true, force: true })}
+          className="hidden min-h-[44px] rounded-xl border-border/70 font-medium hover:border-primary/40 lg:inline-flex"
+        >
+          <RefreshCw className="mr-2 size-4" />
+          Atualizar
+        </Button>
+      </header>
 
-        {showFirstStep && (
-          <section
-            aria-labelledby="first-value-title"
-            className="motion-success relative overflow-hidden rounded-3xl border border-primary/20 bg-primary/5 p-5 shadow-xs sm:p-6"
+      {showFirstStep && (
+        <section
+          aria-labelledby="first-value-title"
+          className="motion-success relative overflow-hidden rounded-3xl border border-primary/20 bg-primary/5 p-5 sm:p-6"
+        >
+          <button
+            type="button"
+            onClick={dismissOnboarding}
+            className="absolute right-3 top-3 min-h-[44px] rounded-lg px-3 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            <button
-              type="button"
-              onClick={dismissOnboarding}
-              className="absolute right-3 top-3 min-h-[44px] rounded-lg px-3 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              Explorar sozinho
-            </button>
-            <div className="max-w-2xl pr-24">
-              <p className="text-xs font-semibold uppercase tracking-wider text-primary">Primeiro passo</p>
-              <h2 id="first-value-title" className="mt-1.5 text-xl font-bold tracking-tight text-foreground">
-                Vamos registrar seu primeiro plantão?
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Lance o plantão e crie o local ali mesmo, sem trocar de tela. Se quiser, lance também os plantões dos últimos 3 meses e veja quanto você tem a receber.
-              </p>
-              <Link
-                href="/calendario?novo=1"
-                className={cn(buttonVariants({ variant: "default", size: "default" }), "mt-4 min-h-[44px] rounded-xl")}
-              >
-                <Hospital className="mr-2 size-4" />
-                Lançar meu primeiro plantão
-              </Link>
-            </div>
-          </section>
-        )}
-
-        {data.next && (
-          <NextShiftCard
-            shift={data.next}
-            placeName={data.placesById.get(data.next.place_id) ?? "Local não informado"}
-            todayIso={data.today}
-          />
-        )}
-        {!data.next && !showFirstStep && (
-          <section className="flex flex-col items-start gap-3 rounded-3xl border border-dashed border-primary/30 bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-primary">Próximo plantão</p>
-              <p className="mt-1 font-semibold text-foreground">Nenhum plantão agendado</p>
-              <p className="text-sm text-muted-foreground">Lance o próximo para acompanhar horas e valores.</p>
-            </div>
+            Explorar sozinho
+          </button>
+          <div className="max-w-2xl pr-24">
+            <p className="text-xs font-semibold uppercase tracking-wider text-primary">Primeiro passo</p>
+            <h2 id="first-value-title" className="mt-1.5 text-xl font-bold tracking-tight text-foreground">
+              Vamos registrar seu primeiro plantão?
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              Lance o plantão e crie o local ali mesmo, sem trocar de tela. Se quiser, lance também os plantões dos últimos 3 meses e veja quanto você tem a receber.
+            </p>
             <Link
               href="/calendario?novo=1"
-              className={cn(buttonVariants({ variant: "default", size: "default" }), "min-h-[44px] rounded-xl")}
+              className={cn(buttonVariants({ variant: "default", size: "default" }), "mt-4 min-h-[44px] rounded-xl")}
             >
-              <Plus className="mr-1.5 size-4" />
-              Lançar plantão
+              <Hospital className="mr-2 size-4" />
+              Lançar meu primeiro plantão
             </Link>
-          </section>
-        )}
-
-        <WeekStrip
-          shifts={shifts.filter((shift) => matchesPlace(shift.place_id, placeId))}
-          todayIso={data.today}
-          placeFiltered={placeId !== ALL_PLACES}
-        />
-
-        <section data-tour="inicio-resumo" aria-label="Resumo financeiro" className="grid min-w-0 grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-4">
-          {kpis.map(({ label, value, Icon, money: isMoney, tone }) => (
-            <div
-              key={label}
-              className="flex min-w-0 flex-col rounded-2xl border border-border/80 bg-card p-4 text-card-foreground shadow-xs"
-            >
-              <span className={cn("grid size-10 place-items-center rounded-xl", toneClasses[tone])}>
-                <Icon className="size-5" aria-hidden="true" />
-              </span>
-              <span
-                className={cn(
-                  "mt-3 min-w-0 truncate text-xl font-bold tracking-tight sm:text-2xl",
-                  isMoney && "valor-sensivel",
-                  tone === "danger" ? "text-destructive" : "text-foreground"
-                )}
-              >
-                {isMoney ? money.format(Number(value)) : value}
-              </span>
-              <span className="mt-0.5 truncate text-xs font-medium text-muted-foreground">{label}</span>
-            </div>
-          ))}
+          </div>
         </section>
+      )}
 
-        <DashboardAlerts summary={alertsSummary} placeId={placeId} />
-
-        <PendingConfirmation
-          shifts={shifts}
-          places={places}
-          todayIso={bahiaDate()}
-          onSaved={(saved) => void handleShiftSaved(saved)}
-        />
-
-        <WellnessCard
-          shifts={shifts.filter((shift) => matchesPlace(shift.place_id, placeId))}
+      {data.next && (
+        <NextShiftCard
+          shift={data.next}
+          placeName={data.placesById.get(data.next.place_id) ?? "Local não informado"}
           todayIso={data.today}
-          placeFiltered={placeId !== ALL_PLACES}
         />
+      )}
+      {!data.next && !showFirstStep && (
+        <section className="flex flex-col items-start gap-3 rounded-3xl border border-dashed border-primary/30 bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-primary">Próximo plantão</p>
+            <p className="mt-1 font-semibold text-foreground">Nenhum plantão agendado</p>
+            <p className="text-sm text-muted-foreground">Lance o próximo para acompanhar horas e valores.</p>
+          </div>
+          <Link
+            href="/calendario?novo=1"
+            className={cn(buttonVariants({ variant: "default", size: "default" }), "min-h-[44px] rounded-xl")}
+          >
+            <Plus className="mr-1.5 size-4" />
+            Lançar plantão
+          </Link>
+        </section>
+      )}
 
+      <WeekStrip
+        shifts={shifts.filter((shift) => matchesPlace(shift.place_id, placeId))}
+        todayIso={data.today}
+        placeFiltered={placeId !== ALL_PLACES}
+      />
+
+      <div className="space-y-3">
         <FinanceFilters
           period={period}
           placeId={placeId}
@@ -367,168 +367,209 @@ export function Dashboard() {
           onPlaceChange={setPlaceId}
         />
 
-        <section className="grid min-w-0 gap-4 lg:grid-cols-2">
-          <Card data-tour="inicio-pendentes" className="p-4 shadow-xs sm:p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="rounded-lg bg-primary/10 p-1.5 text-primary">
-                  <ArrowUpRight className="size-5" />
-                </div>
-                <h2 className="font-bold tracking-tight text-foreground">Recebimentos pendentes</h2>
-              </div>
-              {data.pending.length > 0 && (
-                <Link
-                  href="/pagamentos"
-                  className="text-xs font-semibold text-primary hover:underline"
-                >
-                  Ver todos
-                </Link>
+        <section
+          data-tour="inicio-resumo"
+          aria-label="Resumo financeiro"
+          className="grid min-w-0 grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-4"
+        >
+          {kpis.map(({ label, value, Icon, money: isMoney, tone, href }) => (
+            <Link
+              key={label}
+              href={href}
+              className={cn(
+                "group flex min-h-[44px] min-w-0 flex-col justify-between rounded-2xl border bg-card p-4 text-card-foreground transition-colors hover:border-primary/40 active:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                tone === "danger" ? "border-destructive/30" : "border-border/60"
               )}
-            </div>
-
-            {data.pending.length > 0 ? (
-              <div className="divide-y divide-border">
-                {data.pending.map((obligation) => {
-                  const shift = data.shiftsById.get(obligation.shift_id);
-                  const balance = Number(obligation.saldo ?? 0);
-                  const overdue = balance > 0 && isOverdue(obligation.data_prevista);
-                  return (
-                    <div className="flex flex-col items-stretch gap-3 rounded-xl px-3 py-3.5 transition-all hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:-mx-1" key={obligation.id}>
-                      <div className="flex items-start gap-3 min-w-0">
-                        <div className="mt-0.5 rounded-xl bg-primary/10 p-2 text-primary ring-1 ring-primary/20 shrink-0">
-                          <Hospital className="size-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="font-semibold text-foreground truncate">
-                            {responsible(obligation) ??
-                              (shift ? data.placesById.get(shift.place_id) : undefined) ??
-                              "Responsável não informado"}
-                          </p>
-                          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                            Previsto para {date.format(new Date(`${obligation.data_prevista}T12:00:00`))} ·{" "}
-                            <span className="valor-sensivel font-mono font-bold text-foreground">{money.format(balance)}</span>
-                          </p>
-                          <div className="mt-1.5">
-                            <Badge variant={overdue ? "destructive" : "warning"} dot>
-                              {overdue ? "Atrasado" : "A vencer"}
-                            </Badge>
-                          </div>
-                        </div>
-                      </div>
-                      <Link
-                        href={`/calendario/plantao/${shift?.id ?? obligation.shift_id}`}
-                        className={cn(
-                          buttonVariants({ variant: "ghost", size: "sm" }),
-                          "w-full text-primary hover:bg-primary/10 hover:text-primary font-semibold min-h-[44px] rounded-xl sm:w-auto sm:shrink-0"
-                        )}
-                      >
-                        Ver plantão
-                      </Link>
-                    </div>
-                  );
-                })}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  <Icon className={cn("size-4 shrink-0", iconToneClasses[tone])} aria-hidden="true" />
+                  <span className="truncate">{label}</span>
+                </span>
+                <ChevronRight
+                  className="size-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-primary"
+                  aria-hidden="true"
+                />
               </div>
-            ) : (
-              <EmptyState
-                compact
-                icon={WalletCards}
-                title="Nenhum valor pendente"
-                description="Todos os seus plantões realizados estão quitados ou sem pendências financeiras."
-                action={
-                  <Link
-                    href="/calendario?novo=1"
-                    className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-[44px] rounded-xl")}
-                  >
-                    <Calendar className="mr-1.5 size-4" />
-                    Cadastrar plantão
-                  </Link>
-                }
-              />
-            )}
-          </Card>
-
-          <Card data-tour="inicio-proximos" className="p-4 shadow-xs sm:p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="rounded-lg bg-primary/10 p-1.5 text-primary">
-                  <CalendarDays className="size-5" />
-                </div>
-                <h2 className="font-bold tracking-tight text-foreground">Próximos 7 dias</h2>
-              </div>
-              {data.upcoming.length > 0 && (
-                <Link
-                  href="/calendario"
-                  className="text-xs font-semibold text-primary hover:underline"
-                >
-                  Ver agenda
-                </Link>
-              )}
-            </div>
-
-            {data.upcoming.length > 0 ? (
-              <div className="divide-y divide-border">
-                {data.upcoming.map((shift) => {
-                  const isNight = shift.hora_inicio >= "18:00" || shift.hora_inicio < "06:00";
-                  return (
-                    <div className="flex flex-col items-stretch gap-3 rounded-xl px-3 py-3.5 transition-all hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:-mx-1" key={shift.id}>
-                      <div className="flex items-start gap-3 min-w-0">
-                        <div className="mt-0.5 rounded-xl bg-primary/10 p-2 text-primary ring-1 ring-primary/20 shrink-0">
-                          <Hospital className="size-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="font-semibold text-foreground truncate">
-                            {data.placesById.get(shift.place_id) ?? "Local não informado"}
-                          </p>
-                          <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-muted-foreground mt-0.5">
-                            <span>
-                              {date.format(new Date(`${shift.data}T12:00:00`))} · {shift.hora_inicio.slice(0, 5)}–
-                              {shift.hora_fim.slice(0, 5)}
-                            </span>
-                            <span className="inline-flex items-center gap-1 rounded-full border border-border/80 bg-muted/60 px-2 py-0.5 text-xs font-medium text-foreground">
-                              {isNight ? (
-                                <Moon className="size-3 text-indigo-500" />
-                              ) : (
-                                <Sun className="size-3 text-amber-500" />
-                              )}
-                              <span>{isNight ? "Noturno" : "Diurno"}</span>
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                      <Link
-                        href={`/calendario/plantao/${shift.id}`}
-                        className={cn(
-                          buttonVariants({ variant: "ghost", size: "sm" }),
-                          "w-full text-primary hover:bg-primary/10 hover:text-primary font-semibold min-h-[44px] rounded-xl sm:w-auto sm:shrink-0"
-                        )}
-                      >
-                        Abrir plantão
-                      </Link>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <EmptyState
-                compact
-                icon={CalendarDays}
-                title="Nenhum plantão agendado"
-                description="Você não possui plantões marcados para os próximos 7 dias."
-                action={
-                  <Link
-                    href="/calendario?novo=1"
-                    className={cn(buttonVariants({ variant: "default", size: "sm" }), "min-h-[44px]")}
-                  >
-                    <Plus className="mr-1.5 size-4" />
-                    Cadastrar plantão
-                  </Link>
-                }
-              />
-            )}
-          </Card>
+              <span
+                className={cn(
+                  "mt-3 min-w-0 truncate text-xl font-bold tracking-tight tabular-nums sm:text-2xl",
+                  isMoney && "valor-sensivel",
+                  tone === "danger" ? "text-destructive" : "text-foreground"
+                )}
+              >
+                {isMoney ? money.format(Number(value)) : value}
+              </span>
+            </Link>
+          ))}
         </section>
+      </div>
 
-        <DashboardGuide ready isNewUser={isNewUser} />
+      <DashboardAlerts summary={alertsSummary} placeId={placeId} />
+
+      <PendingConfirmation
+        shifts={shifts}
+        places={places}
+        todayIso={bahiaDate()}
+        onSaved={(saved) => void handleShiftSaved(saved)}
+      />
+
+      <section className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <Card data-tour="inicio-pendentes" className="border-border/60 p-4 shadow-none sm:p-5">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold tracking-tight text-foreground">Recebimentos pendentes</h2>
+            {data.pending.length > 0 && (
+              <Link
+                href={paymentsHref("todos")}
+                className="min-h-[44px] content-center text-xs font-semibold text-primary hover:underline"
+              >
+                Ver todos
+              </Link>
+            )}
+          </div>
+
+          {data.pending.length > 0 ? (
+            <div className="-mx-2 divide-y divide-border/60">
+              {data.pending.map((obligation) => {
+                const shift = data.shiftsById.get(obligation.shift_id);
+                const balance = Number(obligation.saldo ?? 0);
+                const overdue = balance > 0 && isOverdue(obligation.data_prevista);
+                const title =
+                  responsible(obligation) ??
+                  (shift ? data.placesById.get(shift.place_id) : undefined) ??
+                  "Responsável não informado";
+                return (
+                  <Link
+                    key={obligation.id}
+                    href={`/calendario/plantao/${shift?.id ?? obligation.shift_id}`}
+                    className="group flex min-h-[56px] items-center justify-between gap-3 rounded-xl px-2.5 py-3 transition-colors hover:bg-muted/50 active:bg-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-foreground">{title}</p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                        <span>Previsto {date.format(new Date(`${obligation.data_prevista}T12:00:00`))}</span>
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1 font-semibold",
+                            overdue ? "text-destructive" : "text-amber-700 dark:text-amber-400"
+                          )}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={cn("size-1.5 rounded-full", overdue ? "bg-destructive" : "bg-warning")}
+                          />
+                          {overdue ? "Atrasado" : "A vencer"}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span
+                        className={cn(
+                          "valor-sensivel text-sm font-bold tabular-nums tracking-tight",
+                          overdue ? "text-destructive" : "text-foreground"
+                        )}
+                      >
+                        {money.format(balance)}
+                      </span>
+                      <ChevronRight
+                        className="size-4 text-muted-foreground/60 transition-colors group-hover:text-primary"
+                        aria-hidden="true"
+                      />
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <EmptyState
+              compact
+              icon={WalletCards}
+              title="Nenhum valor pendente"
+              description="Todos os seus plantões realizados estão quitados ou sem pendências financeiras."
+              action={
+                <Link
+                  href="/calendario?novo=1"
+                  className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-[44px] rounded-xl")}
+                >
+                  <Calendar className="mr-1.5 size-4" />
+                  Cadastrar plantão
+                </Link>
+              }
+            />
+          )}
+        </Card>
+
+        <Card data-tour="inicio-proximos" className="border-border/60 p-4 shadow-none sm:p-5">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold tracking-tight text-foreground">Próximos 7 dias</h2>
+            {data.upcoming.length > 0 && (
+              <Link
+                href="/calendario"
+                className="min-h-[44px] content-center text-xs font-semibold text-primary hover:underline"
+              >
+                Ver agenda
+              </Link>
+            )}
+          </div>
+
+          {data.upcoming.length > 0 ? (
+            <div className="-mx-2 divide-y divide-border/60">
+              {data.upcoming.map((shift) => {
+                const isNight = shift.hora_inicio >= "18:00" || shift.hora_inicio < "06:00";
+                return (
+                  <Link
+                    key={shift.id}
+                    href={`/calendario/plantao/${shift.id}`}
+                    className="group flex min-h-[56px] items-center justify-between gap-3 rounded-xl px-2.5 py-3 transition-colors hover:bg-muted/50 active:bg-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-foreground">
+                        {data.placesById.get(shift.place_id) ?? "Local não informado"}
+                      </p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+                        <span>
+                          {date.format(new Date(`${shift.data}T12:00:00`))} · {shift.hora_inicio.slice(0, 5)}–
+                          {shift.hora_fim.slice(0, 5)}
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-medium text-muted-foreground">
+                          {isNight ? (
+                            <Moon className="size-3 text-indigo-500" aria-hidden="true" />
+                          ) : (
+                            <Sun className="size-3 text-amber-500" aria-hidden="true" />
+                          )}
+                          <span>{isNight ? "Noturno" : "Diurno"}</span>
+                        </span>
+                      </div>
+                    </div>
+                    <ChevronRight
+                      className="size-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-primary"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <EmptyState
+              compact
+              icon={CalendarDays}
+              title="Nenhum plantão agendado"
+              description="Você não possui plantões marcados para os próximos 7 dias."
+              action={
+                <Link
+                  href="/calendario?novo=1"
+                  className={cn(buttonVariants({ variant: "default", size: "sm" }), "min-h-[44px]")}
+                >
+                  <Plus className="mr-1.5 size-4" />
+                  Cadastrar plantão
+                </Link>
+              }
+            />
+          )}
+        </Card>
+      </section>
+
+      <DashboardGuide ready isNewUser={isNewUser} />
     </div>
   );
 }
