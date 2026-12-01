@@ -181,6 +181,9 @@ test("A Receber e telas de apoio seguem visual limpo sem selos piscando e modal 
   assert.doesNotMatch(payments, /animate-pulse/);
   assert.match(payments, /window\.visualViewport/);
   assert.match(payments, /max-h-folha overflow-y-auto/);
+  assert.match(payments, /useBackGuard\(modalRow !== null/);
+  assert.match(payments, /useValuesHidden\(\)/);
+  assert.match(payments, /Saldo oculto/);
   assert.ok(
     payments.indexOf('data-tour="receber-lista"') > -1 &&
       payments.indexOf('data-tour="receber-lista"') < payments.indexOf('data-tour="receber-rapido"'),

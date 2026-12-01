@@ -44,6 +44,8 @@ import { buildExtratoCsv, downloadExtratoCsv, extratoFilename, type ExtratoRow }
 import { FinanceFilters } from "@/components/finance/finance-filters";
 import { ALL_PERIODS, ALL_PLACES, matchesShift } from "@/lib/finance-filters";
 import { useFocusTrap } from "@/lib/accessibility/use-focus-trap";
+import { useBackGuard } from "@/lib/shifts/use-back-guard";
+import { useValuesHidden } from "@/components/privacy/hide-values-toggle";
 import { PageTour } from "@/components/tour/page-tour";
 import { TOURS } from "@/lib/tour/steps";
 
@@ -109,6 +111,10 @@ export default function PaymentsPage() {
   const [confirmation, setConfirmation] = useState<string | null>(null);
   const paymentModalRef = useRef<HTMLDivElement>(null);
   useFocusTrap(modalRow !== null, paymentModalRef);
+  useBackGuard(modalRow !== null, () => {
+    if (!modalSaving) closePaymentModal();
+  });
+  const valuesHidden = useValuesHidden();
   // Mantém o botão Confirmar acima do teclado virtual no celular (Android Chrome).
   const [modalViewport, setModalViewport] = useState<{ bottom: number; top: number; height: number } | null>(null);
   const activeModalViewport = modalRow ? modalViewport : null;
@@ -387,7 +393,7 @@ export default function PaymentsPage() {
     }
 
     if (value > modalRow.balance) {
-      setModalError(`O valor não pode exceder o saldo restante (${money.format(modalRow.balance)}).`);
+      setModalError(valuesHidden ? "O valor não pode exceder o saldo restante." : `O valor não pode exceder o saldo restante (${money.format(modalRow.balance)}).`);
       return;
     }
 
@@ -960,7 +966,7 @@ export default function PaymentsPage() {
                 .filter((r) => r.balance > 0)
                 .map(({ shift, placeName, balance }) => (
                   <option key={shift.id} value={shift.id}>
-                    {formatDate(shift.data)} · {placeName} · Saldo {money.format(balance)}
+                    {formatDate(shift.data)} · {placeName} · {valuesHidden ? "Saldo oculto" : `Saldo ${money.format(balance)}`}
                   </option>
                 ))}
             </Select>
