@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -74,6 +74,7 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
   const [notice, setNotice] = useState("");
   const [paywallOpen, setPaywallOpen] = useState(false);
   const router = useRouter();
+  const paymentId = useSearchParams().get("pagamento");
   const isTwa = useIsTwa();
   const { trial } = useSubscription();
   // Trava síncrona: `busy` só muda no próximo render, e dois toques seguidos passariam.
@@ -122,10 +123,12 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
   }, [params]);
 
   useEffect(() => {
-    if (state === "ready" && window.location.hash.startsWith("#pagamento-")) {
-      document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: "center" });
-    }
-  }, [state, id]);
+    if (state !== "ready") return;
+    // Links antigos da ficha usavam #pagamento-<id>.
+    const target = paymentId ? `pagamento-${paymentId}` : window.location.hash.slice(1).split("#")[0];
+    if (!target.startsWith("pagamento-")) return;
+    document.getElementById(target)?.scrollIntoView({ block: "center" });
+  }, [state, id, paymentId]);
 
   async function cancelPaymentAction(payment: Payment) {
     if (!confirm(`Deseja cancelar o pagamento de ${brl.format(Number(payment.valor))}?`)) return;

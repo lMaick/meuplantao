@@ -908,7 +908,8 @@ export default function PaymentsPage() {
                                 <span className="valor-sensivel">{money.format(Number(payment.valor))}</span> em {formatDate(payment.data_pagamento)}
                               </span>
                               <Link
-                                href={`/calendario/plantao/${shift.id}#pagamento-${payment.id}`}
+                                href={{ pathname: `/calendario/plantao/${shift.id}`, query: { pagamento: payment.id } }}
+                                scroll={false}
                                 className="inline-flex min-h-[44px] items-center text-primary hover:underline"
                               >
                                 Comprovante
