@@ -960,6 +960,33 @@ function Form({
   remove: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
+  // Ajusta a altura/base da folha quando o teclado virtual do celular abre
+  // (Android Chrome mantém o layout viewport atrás do teclado por padrão).
+  const [viewportKeyboard, setViewportKeyboard] = useState<{ bottom: number; top: number; height: number } | null>(null);
+
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const sync = () => {
+      const bottom = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      if (bottom > 80) {
+        setViewportKeyboard({
+          bottom,
+          top: Math.max(0, Math.round(vv.offsetTop)),
+          height: Math.max(220, Math.round(vv.height) - 12),
+        });
+      } else {
+        setViewportKeyboard(null);
+      }
+    };
+    sync();
+    vv.addEventListener("resize", sync);
+    vv.addEventListener("scroll", sync);
+    return () => {
+      vv.removeEventListener("resize", sync);
+      vv.removeEventListener("scroll", sync);
+    };
+  }, []);
   const [error, setError] = useState("");
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const keepEditingRef = useRef<HTMLButtonElement>(null);
@@ -1171,6 +1198,11 @@ function Form({
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 backdrop-blur-xs sm:items-center"
+      style={
+        viewportKeyboard
+          ? { paddingBottom: `${viewportKeyboard.bottom}px`, paddingTop: `${viewportKeyboard.top}px` }
+          : undefined
+      }
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) close();
       }}
@@ -1230,6 +1262,7 @@ function Form({
           });
         }}
         className="max-h-folha overflow-y-auto w-full max-w-md rounded-t-2xl border border-border bg-card p-5 sm:p-6 shadow-xl text-card-foreground sm:rounded-2xl pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+        style={viewportKeyboard ? { maxHeight: `${viewportKeyboard.height}px` } : undefined}
       >
         {/* Mobile handle indicator */}
         <div className="mx-auto mb-3 h-1 w-12 rounded-full bg-muted-foreground/30 sm:hidden" />

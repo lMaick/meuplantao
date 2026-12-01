@@ -85,4 +85,6 @@ test("Agenda limpa: sem barra de acesso rápido redundante, turnos em 1 toque e 
   assert.match(calendar, /href="\/configuracoes#agenda"/);
   assert.match(calendar, /aria-labelledby="shift-templates-label"/);
   assert.doesNotMatch(calendar, /rotate-90/);
+  assert.match(calendar, /window\.visualViewport/);
+  assert.match(calendar, /paddingBottom:/);
 });
