@@ -34,7 +34,7 @@ export const TOURS: Record<TourId, TourStep[]> = {
     {
       target: "inicio-pendentes",
       title: "Quem ainda te deve",
-      body: "Os valores em aberto aparecem do mais antigo para o mais novo. Toque em Ver plantão para registrar um pagamento.",
+      body: "Os valores em aberto aparecem do mais antigo para o mais novo. Toque em um item para abrir o plantão e registrar um pagamento.",
     },
     {
       target: "inicio-proximos",

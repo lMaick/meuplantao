@@ -76,6 +76,12 @@ function loadTsxModule(filePath) {
       if (id === "@/components/ui/skeletons" || id === "./skeletons") {
         return loadTsxModule("src/components/ui/skeletons.tsx");
       }
+      if (id === "@/components/dashboard/wellness-card") {
+        return loadTsxModule("src/components/dashboard/wellness-card.tsx");
+      }
+      if (id === "@/lib/shifts/workload") {
+        return loadTsxModule("src/lib/shifts/workload.ts");
+      }
       if (id === "@/components/ui/badge" || id === "./badge") {
         const Badge = ({ children, variant = "default", dot = false, className = "", ...props }) =>
           React.createElement(

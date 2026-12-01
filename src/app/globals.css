@@ -57,7 +57,7 @@
 
 :root {
   color-scheme: light;
-  --background: oklch(0.99 0.005 240);
+  --background: oklch(0.985 0.003 240);
   --foreground: oklch(0.14 0.02 240);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.14 0.02 240);
@@ -67,7 +67,7 @@
   --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.96 0.02 155);
   --secondary-foreground: oklch(0.20 0.04 155);
-  --muted: oklch(0.965 0.005 240);
+  --muted: oklch(0.955 0.005 240);
   --muted-foreground: oklch(0.48 0.02 240);
   --accent: oklch(0.95 0.03 155);
   --accent-foreground: oklch(0.20 0.04 155);
@@ -79,8 +79,8 @@
   --warning-foreground: oklch(0.22 0.06 75);
   --info: oklch(0.58 0.18 245);
   --info-foreground: oklch(0.985 0 0);
-  --border: oklch(0.92 0.008 240);
-  --input: oklch(0.92 0.008 240);
+  --border: oklch(0.925 0.006 240);
+  --input: oklch(0.925 0.006 240);
   --ring: oklch(0.55 0.16 155 / 40%);
   --chart-1: oklch(0.55 0.16 155);
   --chart-2: oklch(0.556 0 0);
@@ -98,12 +98,12 @@
   --sidebar-ring: oklch(0.55 0.16 155 / 40%);
   /* Canais RGB das cores acima, só para a reserva do Chrome antigo
      (postcss/cores-chrome-antigo.cjs). Mantenha em sincronia com o oklch. */
-  --background-rgb: 249 252 255;
+  --background-rgb: 247 249 251;
   --foreground-rgb: 3 10 17;
   --card-rgb: 255 255 255;
   --primary-rgb: 0 139 69;
   --secondary-rgb: 232 246 236;
-  --muted-rgb: 241 244 246;
+  --muted-rgb: 238 241 244;
   --muted-foreground-rgb: 84 95 104;
   --accent-rgb: 224 245 230;
   --destructive-rgb: 231 0 11;

@@ -39,7 +39,7 @@ export function CardSkeleton({
 
 /**
  * Dashboard view skeleton: mesma ordem do Início (próximo plantão, semana,
- * indicadores 2x2, alertas, filtros e os dois cartões) para não dar salto de layout.
+ * filtros, indicadores 2x2, alertas e os dois cartões) para não dar salto de layout.
  */
 export function DashboardSkeleton() {
   return (
@@ -56,88 +56,73 @@ export function DashboardSkeleton() {
         </header>
 
         {/* Próximo plantão */}
-        <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs sm:p-6">
+        <div className="rounded-3xl border border-border/60 bg-card p-5 sm:p-6">
           <div className="flex items-center justify-between gap-3">
             <Skeleton className="h-4 w-40 rounded" />
             <Skeleton className="h-6 w-20 rounded-full" />
           </div>
-          <Skeleton className="mt-3 h-8 w-3/4 rounded-lg sm:w-1/2" />
-          <Skeleton className="mt-2 h-5 w-32 rounded" />
-          <div className="mt-4 grid grid-cols-3 gap-2 sm:max-w-lg sm:gap-3">
+          <Skeleton className="mt-3 h-7 w-3/4 rounded-lg sm:w-1/2" />
+          <Skeleton className="mt-2 h-4 w-32 rounded" />
+          <div className="mt-4 grid grid-cols-3 gap-3 border-t border-border/60 pt-3.5 sm:max-w-lg">
             {Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-[4.5rem] rounded-2xl" />
+              <div key={i} className="space-y-1.5">
+                <Skeleton className="h-3 w-12 rounded" />
+                <Skeleton className="h-5 w-16 rounded" />
+              </div>
             ))}
           </div>
-          <Skeleton className="mt-3 h-5 w-28 rounded" />
         </div>
 
         {/* Esta semana: 7 dias e a linha de aviso */}
         <section aria-hidden="true" className="min-w-0">
-          <div className="mb-2.5 flex items-center justify-between">
+          <div className="mb-2 flex items-center justify-between">
             <Skeleton className="h-4 w-24 rounded" />
             <Skeleton className="h-4 w-16 rounded" />
           </div>
-          <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
-            {Array.from({ length: 7 }).map((_, i) => (
-              <Skeleton key={i} className="min-h-[4.25rem] rounded-2xl" />
-            ))}
-          </div>
-          <Skeleton className="mt-2.5 h-4 w-48 rounded" />
-        </section>
-
-        {/* KPI metrics cards (quadradinhos 2x2 no celular, 4 colunas no computador) */}
-        <section className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-2 xl:grid-cols-4 xl:gap-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="rounded-2xl border border-border bg-card p-4 shadow-xs">
-              <Skeleton className="size-10 rounded-xl" />
-              <Skeleton className="mt-3 h-7 w-28 rounded-lg" />
-              <Skeleton className="mt-1.5 h-3.5 w-20 rounded" />
+          <div className="rounded-2xl border border-border/60 bg-card p-1.5">
+            <div className="grid grid-cols-7 gap-1">
+              {Array.from({ length: 7 }).map((_, i) => (
+                <Skeleton key={i} className="min-h-[4.25rem] rounded-xl" />
+              ))}
             </div>
-          ))}
+          </div>
+          <Skeleton className="mt-2 h-3.5 w-44 rounded" />
         </section>
 
-        {/* Alert banner skeleton */}
-        <div className="rounded-2xl border border-border/80 bg-muted/40 p-5 shadow-sm">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3.5">
-              <Skeleton className="size-11 rounded-xl shrink-0" />
-              <div className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <Skeleton className="h-5 w-44 rounded-full" />
-                  <Skeleton className="h-5 w-36 rounded-full" />
-                </div>
-                <Skeleton className="h-6 w-64 sm:w-80 rounded" />
-                <Skeleton className="h-4 w-72 sm:w-96 rounded" />
+        {/* Filtros + KPIs 2x2 no celular, 4 colunas no computador */}
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border/60 bg-card p-3.5 sm:p-4">
+            <Skeleton className="h-11 w-40 rounded-xl" />
+            <Skeleton className="h-11 w-24 rounded-xl" />
+            <Skeleton className="h-11 w-48 rounded-xl" />
+          </div>
+
+          <section className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-2 xl:grid-cols-4 xl:gap-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="rounded-2xl border border-border/60 bg-card p-4">
+                <Skeleton className="h-4 w-24 rounded" />
+                <Skeleton className="mt-3 h-7 w-28 rounded-lg" />
               </div>
-            </div>
-            <Skeleton className="h-11 w-full sm:w-40 rounded-xl shrink-0" />
-          </div>
-        </div>
-
-        {/* Filter bar */}
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4">
-          <Skeleton className="h-11 w-40 rounded-lg" />
-          <Skeleton className="h-11 w-24 rounded-lg" />
-          <Skeleton className="h-11 w-48 rounded-lg" />
+            ))}
+          </section>
         </div>
 
         {/* 2 Split cards: Recebimentos pendentes & Próximos 7 dias */}
         <section className="grid gap-6 lg:grid-cols-2">
           {Array.from({ length: 2 }).map((_, cardIndex) => (
-            <div key={cardIndex} className="rounded-2xl border border-border bg-card p-5 shadow-sm space-y-5">
-              <div className="flex items-center gap-2">
-                <Skeleton className="size-5 rounded-md" />
-                <Skeleton className="h-6 w-48 rounded" />
+            <div key={cardIndex} className="rounded-2xl border border-border/60 bg-card p-4 sm:p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <Skeleton className="h-5 w-44 rounded" />
+                <Skeleton className="h-4 w-16 rounded" />
               </div>
-              <div className="divide-y divide-border">
+              <div className="divide-y divide-border/60">
                 {Array.from({ length: 3 }).map((_, itemIndex) => (
-                  <div key={itemIndex} className="flex items-center justify-between py-3.5">
+                  <div key={itemIndex} className="flex items-center justify-between py-3">
                     <div className="space-y-2">
-                      <Skeleton className="h-5 w-40 rounded" />
-                      <Skeleton className="h-4 w-52 rounded" />
-                      <Skeleton className="h-5 w-20 rounded-full" />
+                      <Skeleton className="h-4 w-36 rounded" />
+                      <Skeleton className="h-3.5 w-44 rounded" />
                     </div>
-                    <Skeleton className="h-8 w-24 rounded-md shrink-0" />
+                    <Skeleton className="h-5 w-20 rounded" />
                   </div>
                 ))}
               </div>
