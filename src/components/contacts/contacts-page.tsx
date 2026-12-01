@@ -145,9 +145,8 @@ export function ContactsPage() {
       <div className="mx-auto max-w-3xl">
         <header className="mb-8 flex items-start justify-between gap-4">
           <div>
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">MeuPlantão</p>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-4xl">Contatos de repasse</h1>
-            <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted-foreground">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Contatos de repasse</h1>
+            <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted-foreground">
               Cadastre quem cuida dos seus pagamentos para encontrar essa informação quando precisar.
             </p>
           </div>

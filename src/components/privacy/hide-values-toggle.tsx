@@ -23,8 +23,12 @@ function getServerSnapshot() {
   return false;
 }
 
+export function useValuesHidden(): boolean {
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+}
+
 export function HideValuesToggle({ className }: { className?: string }) {
-  const hidden = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const hidden = useValuesHidden();
   const label = hidden ? "Mostrar valores" : "Ocultar valores";
 
   function toggle() {

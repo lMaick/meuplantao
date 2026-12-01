@@ -175,3 +175,24 @@ test("payments-page implementa indicador de rolagem dos filtros compatível com 
   assert.match(payments, /Cobrança agrupada por WhatsApp/);
   assert.match(payments, /valor-sensivel[^>]*>\s*\{money\.format\(group\.totalBalance\)\}/);
 });
+
+test("A Receber e telas de apoio seguem visual limpo sem selos piscando e modal seguro para teclado", () => {
+  const payments = read("src/components/payments/payments-page.tsx");
+  assert.doesNotMatch(payments, /animate-pulse/);
+  assert.match(payments, /window\.visualViewport/);
+  assert.match(payments, /max-h-folha overflow-y-auto/);
+  assert.match(payments, /useBackGuard\(modalRow !== null/);
+  assert.match(payments, /useValuesHidden\(\)/);
+  assert.match(payments, /Saldo oculto/);
+  assert.ok(
+    payments.indexOf('data-tour="receber-lista"') > -1 &&
+      payments.indexOf('data-tour="receber-lista"') < payments.indexOf('data-tour="receber-rapido"'),
+    "Lista de recebimentos deve aparecer antes do formulário rápido"
+  );
+
+  const places = read("src/lib/places/places-page.tsx");
+  assert.doesNotMatch(places, /Unidades de Atendimento/);
+
+  const contacts = read("src/components/contacts/contacts-page.tsx");
+  assert.doesNotMatch(contacts, />MeuPlantão<\/p>/);
+});
