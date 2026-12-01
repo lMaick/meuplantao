@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import {
   AlertTriangle,
   BookmarkCheck,
@@ -10,9 +11,13 @@ import {
   ChevronDown,
   ChevronUp,
   FileSpreadsheet,
+  FileText,
+  Lock,
+  MessageSquareText,
   Pencil,
   Plus,
   RefreshCw,
+  Sparkles,
   Trash2,
   Upload,
   X,
@@ -24,6 +29,8 @@ import { useValuesHidden } from "@/components/privacy/hide-values-toggle";
 import { useFocusTrap } from "@/lib/accessibility/use-focus-trap";
 import { useBackGuard } from "@/lib/shifts/use-back-guard";
 import { useNickname } from "@/lib/profile/use-nickname";
+import { useSubscription } from "@/lib/subscription/use-subscription";
+import { useIsTwa } from "@/lib/twa/use-is-twa";
 import { saveShiftWithObligation, type Shift } from "@/lib/shifts";
 import { findShiftConflicts } from "@/lib/shifts/conflict";
 import { newIdempotencyKey } from "@/lib/shifts/idempotency";
@@ -40,12 +47,22 @@ import {
   MAX_IMPORT_SHIFTS,
   normalizeSiglaKey,
   parseScheduleSheet,
+  stripAccents,
   suggestProfessional,
   type ImportBatchFailure,
   type ImportBatchItem,
   type SiglaRule,
 } from "@/lib/imports/schedule-parser";
 import { deleteSiglaRule, saveSiglaRule, useSiglaMemory } from "@/lib/imports/siglas-storage";
+import {
+  AI_DAILY_USER_LIMIT,
+  AI_MAX_TEXT_CHARS,
+  type AiScheduleExtraction,
+} from "@/lib/imports/ai-schedule";
+import {
+  prepareAiFilePayload,
+  requestAiScheduleExtraction,
+} from "@/lib/imports/ai-client";
 import { cn } from "cn";
 
 const MONTHS = [
@@ -74,6 +91,25 @@ function formatDateBr(isoDate: string): string {
   const wd = Number.isNaN(dt.getTime()) ? "" : ` · ${WEEKDAYS_SHORT[dt.getDay()]}`;
   return `${d}/${m}${wd}`;
 }
+
+function matchAiProfessional(person: string | null, filter: string): boolean {
+  if (!person) return false;
+  const norm = (s: string) =>
+    stripAccents(s)
+      .toLowerCase()
+      .replace(/^(dr\.?|dra\.?|enf\.?|tec\.?)\s+/, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  const a = norm(person);
+  const b = norm(filter);
+  if (!a || !b) return false;
+  if (a === b || a.includes(b) || b.includes(a)) return true;
+  const tokens = b.split(" ").filter((t) => t.length >= 2);
+  return tokens.length > 0 && tokens.every((t) => a.includes(t));
+}
+
+type ImportTab = "excel" | "ai";
+type AiInputMode = "text" | "file";
 
 type ItemOverride = {
   hora_inicio?: string;
@@ -109,21 +145,40 @@ export function ImportScheduleModal({
 }) {
   const titleId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const aiFileInputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const nickname = useNickname();
   const valuesHidden = useValuesHidden();
   const siglaMemory = useSiglaMemory();
+  const { trial, isLoading: subscriptionLoading } = useSubscription();
+  const isTwa = useIsTwa();
+  const isPro = trial?.isActive === true;
 
+  // Abas principais na etapa de entrada
+  const [activeTab, setActiveTab] = useState<ImportTab>("excel");
+
+  // Estado Excel
   const [workbook, setWorkbook] = useState<SpreadsheetWorkbook | null>(null);
   const [sheetIndex, setSheetIndex] = useState(0);
   const [readingFile, setReadingFile] = useState(false);
   const [fileError, setFileError] = useState("");
 
+  // Estado IA (PDF, foto, texto do WhatsApp)
+  const [aiMode, setAiMode] = useState<AiInputMode>("text");
+  const [aiText, setAiText] = useState("");
+  const [aiHintInput, setAiHintInput] = useState<string | null>(null);
+  const [aiPickedFile, setAiPickedFile] = useState<File | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState("");
+  const [aiResult, setAiResult] = useState<AiScheduleExtraction | null>(null);
+  const [aiSourceLabel, setAiSourceLabel] = useState("");
+  const [aiRemainingToday, setAiRemainingToday] = useState<number | null>(null);
+
   // Mês/Ano opcional (usado quando a planilha é grade 1..31 ou o usuário quer ajustar)
   const [overrideYear, setOverrideYear] = useState<number | null>(null);
   const [overrideMonthIndex, setOverrideMonthIndex] = useState<number | null>(null);
 
-  // Filtro de profissional (quando a planilha traz várias pessoas)
+  // Filtro de profissional (quando a escala traz várias pessoas)
   const [professionalFilter, setProfessionalFilter] = useState<string>("");
   const [professionalTouched, setProfessionalTouched] = useState(false);
 
@@ -189,11 +244,11 @@ export function ImportScheduleModal({
   }, []);
 
   const handleClose = useCallback(() => {
-    if (saving) return;
+    if (saving || aiBusy) return;
     batchRef.current?.discard();
     batchRef.current = null;
     onClose();
-  }, [saving, onClose]);
+  }, [saving, aiBusy, onClose]);
 
   useFocusTrap(true, dialogRef);
 
@@ -213,9 +268,10 @@ export function ImportScheduleModal({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleClose]);
 
+  const hasLoadedSource = workbook !== null || aiResult !== null;
   const activeSheet = workbook?.sheets[sheetIndex] ?? null;
 
-  // Passo inicial sem filtro para descobrir todos os profissionais e sugerir pelo apelido
+  // Passo inicial Excel sem filtro para descobrir todos os profissionais
   const baseParsed = useMemo(() => {
     if (!activeSheet) return null;
     return parseScheduleSheet(activeSheet.rows, {
@@ -229,14 +285,20 @@ export function ImportScheduleModal({
     });
   }, [activeSheet, year, monthIndex, overrideYear, overrideMonthIndex, siglaMemory, templates]);
 
+  const allProfessionals = useMemo(() => {
+    if (aiResult) return aiResult.professionals;
+    return baseParsed?.professionals ?? [];
+  }, [aiResult, baseParsed]);
+
   const suggestedProf = useMemo(() => {
-    if (!baseParsed) return null;
-    return suggestProfessional(baseParsed.professionals, nickname);
-  }, [baseParsed, nickname]);
+    if (allProfessionals.length === 0) return null;
+    const hint = (aiHintInput ?? nickname)?.trim() || null;
+    return suggestProfessional(allProfessionals, hint);
+  }, [allProfessionals, aiHintInput, nickname]);
 
   const effectiveProfessional = professionalTouched
     ? professionalFilter.trim() || null
-    : suggestedProf ?? (baseParsed?.professionals.length === 1 ? baseParsed.professionals[0] : null);
+    : suggestedProf ?? (allProfessionals.length === 1 ? allProfessionals[0] : null);
 
   const parsed = useMemo(() => {
     if (!activeSheet) return null;
@@ -261,10 +323,34 @@ export function ImportScheduleModal({
     templates,
   ]);
 
+  // Candidatos unificados (Excel ou IA)
+  const rawCandidates = useMemo(() => {
+    if (aiResult) {
+      if (aiResult.professionals.length > 1 && effectiveProfessional) {
+        return aiResult.shifts.filter((s) =>
+          s.professional ? matchAiProfessional(s.professional, effectiveProfessional) : true,
+        );
+      }
+      return aiResult.shifts;
+    }
+    return parsed?.shifts ?? [];
+  }, [aiResult, parsed, effectiveProfessional]);
+
+  const activeWarnings = useMemo(() => {
+    if (aiResult) {
+      const list = [...aiResult.warnings];
+      if (aiResult.professionals.length > 1 && !effectiveProfessional) {
+        list.push("Selecione seu nome acima para filtrar só os seus plantões desta escala.");
+      }
+      return list;
+    }
+    return parsed?.warnings ?? [];
+  }, [aiResult, parsed, effectiveProfessional]);
+
   const annotated = useMemo(() => {
-    if (!parsed) return [];
-    return annotateImportedShifts(parsed.shifts, shifts, places, findShiftConflicts);
-  }, [parsed, shifts, places]);
+    if (rawCandidates.length === 0) return [];
+    return annotateImportedShifts(rawCandidates, shifts, places, findShiftConflicts);
+  }, [rawCandidates, shifts, places]);
 
   const defaultValueNumber = useMemo(() => {
     const clean = defaultValueText.trim().replace(",", ".");
@@ -312,15 +398,34 @@ export function ImportScheduleModal({
 
   const placeNameById = useMemo(() => new Map(places.map((p) => [p.id, p.nome])), [places]);
 
-  async function onFilePicked(file: File | null | undefined) {
-    if (!file) return;
-    setReadingFile(true);
-    setFileError("");
+  function resetReviewState() {
+    setSelectionOverrides({});
+    setItemOverrides({});
+    setEditingItemId(null);
+    setUnknownDrafts({});
+    setProfessionalFilter("");
+    setProfessionalTouched(false);
     setSaveError("");
     setFailedItems([]);
     setImportedShifts(null);
     batchRef.current?.discard();
     batchRef.current = null;
+  }
+
+  function backToSourcePicker() {
+    if (saving || aiBusy) return;
+    setWorkbook(null);
+    setAiResult(null);
+    setAiSourceLabel("");
+    resetReviewState();
+  }
+
+  async function onFilePicked(file: File | null | undefined) {
+    if (!file) return;
+    setReadingFile(true);
+    setFileError("");
+    setAiResult(null);
+    resetReviewState();
 
     try {
       const wb = await readSpreadsheetFile(file);
@@ -328,18 +433,83 @@ export function ImportScheduleModal({
       setSheetIndex(0);
       setOverrideYear(null);
       setOverrideMonthIndex(null);
-      setProfessionalFilter("");
-      setProfessionalTouched(false);
-      setSelectionOverrides({});
-      setItemOverrides({});
-      setEditingItemId(null);
-      setUnknownDrafts({});
     } catch (error) {
       setWorkbook(null);
       setFileError(error instanceof Error ? error.message : "Não foi possível ler essa planilha.");
     } finally {
       setReadingFile(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  async function runAiExtraction() {
+    setAiError("");
+    setSaveError("");
+    const hint = (aiHintInput ?? nickname ?? "").trim() || null;
+
+    if (aiMode === "text") {
+      const cleanText = aiText.trim();
+      if (cleanText.length < 5) {
+        setAiError("Cole a mensagem ou o texto da escala antes de ler com IA.");
+        return;
+      }
+      if (cleanText.length > AI_MAX_TEXT_CHARS) {
+        setAiError(`O texto passa de ${AI_MAX_TEXT_CHARS.toLocaleString("pt-BR")} caracteres. Cole só a escala.`);
+        return;
+      }
+
+      setAiBusy(true);
+      try {
+        const res = await requestAiScheduleExtraction({
+          kind: "text",
+          text: cleanText,
+          fallbackYear: year,
+          fallbackMonthIndex: monthIndex,
+          professionalHint: hint,
+          siglaMemory,
+          templates,
+        });
+        setWorkbook(null);
+        resetReviewState();
+        setAiResult(res);
+        setAiSourceLabel("Texto / WhatsApp");
+        setAiRemainingToday(res.remainingToday);
+      } catch (error) {
+        setAiError(error instanceof Error ? error.message : "Não foi possível ler o texto com IA.");
+      } finally {
+        setAiBusy(false);
+      }
+      return;
+    }
+
+    if (!aiPickedFile) {
+      setAiError("Escolha um PDF ou uma foto da escala antes de continuar.");
+      return;
+    }
+
+    setAiBusy(true);
+    try {
+      const prepared = await prepareAiFilePayload(aiPickedFile);
+      const res = await requestAiScheduleExtraction({
+        kind: prepared.kind,
+        fileBase64: prepared.fileBase64,
+        mimeType: prepared.mimeType,
+        fileName: prepared.fileName,
+        fallbackYear: year,
+        fallbackMonthIndex: monthIndex,
+        professionalHint: hint,
+        siglaMemory,
+        templates,
+      });
+      setWorkbook(null);
+      resetReviewState();
+      setAiResult(res);
+      setAiSourceLabel(prepared.fileName);
+      setAiRemainingToday(res.remainingToday);
+    } catch (error) {
+      setAiError(error instanceof Error ? error.message : "Não foi possível ler o arquivo com IA.");
+    } finally {
+      setAiBusy(false);
     }
   }
 
@@ -483,12 +653,18 @@ export function ImportScheduleModal({
     [siglaMemory],
   );
 
-  const effectiveYear = parsed?.detectedYear ?? year;
-  const effectiveMonthIndex = parsed?.detectedMonthIndex ?? monthIndex;
+  const effectiveYear = parsed?.detectedYear ?? aiResult?.detectedYear ?? year;
+  const effectiveMonthIndex = parsed?.detectedMonthIndex ?? aiResult?.detectedMonthIndex ?? monthIndex;
   const yearOptions = useMemo(() => {
     const base = new Date().getFullYear();
     return [base - 1, base, base + 1, base + 2];
   }, []);
+
+  const headerSubtitle = workbook
+    ? workbook.fileName
+    : aiResult
+    ? `Leitura com IA · ${aiSourceLabel}`
+    : "Excel grátis no aparelho ou PDF, foto e WhatsApp com IA";
 
   const modalContent = (
     <div
@@ -518,22 +694,24 @@ export function ImportScheduleModal({
         <div className="flex items-center justify-between gap-3 border-b border-border/60 px-5 py-4">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <FileSpreadsheet className="size-4" aria-hidden="true" />
+              {aiResult || activeTab === "ai" ? (
+                <Sparkles className="size-4" aria-hidden="true" />
+              ) : (
+                <FileSpreadsheet className="size-4" aria-hidden="true" />
+              )}
             </span>
             <div className="min-w-0">
               <h2 id={titleId} className="truncate text-base font-bold tracking-tight sm:text-lg">
-                Importar escala do Excel
+                Importar escala
               </h2>
-              <p className="truncate text-xs text-muted-foreground">
-                {workbook ? workbook.fileName : "Planilhas .xlsx, .xls ou .csv · leitura local grátis"}
-              </p>
+              <p className="truncate text-xs text-muted-foreground">{headerSubtitle}</p>
             </div>
           </div>
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            disabled={saving}
+            disabled={saving || aiBusy}
             aria-label="Fechar importação"
             onClick={handleClose}
             className="min-h-[44px] min-w-[44px] shrink-0 rounded-xl"
@@ -544,13 +722,25 @@ export function ImportScheduleModal({
 
         {/* Corpo rolável */}
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
-          {/* Input oculto de arquivo */}
+          {/* Inputs ocultos de arquivo */}
           <input
             ref={fileInputRef}
             type="file"
             accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"
             className="sr-only"
             onChange={(event) => void onFilePicked(event.target.files?.[0])}
+          />
+          <input
+            ref={aiFileInputRef}
+            type="file"
+            accept=".pdf,image/jpeg,image/png,image/webp,application/pdf"
+            className="sr-only"
+            onChange={(event) => {
+              const picked = event.target.files?.[0] ?? null;
+              setAiPickedFile(picked);
+              setAiError("");
+              if (aiFileInputRef.current) aiFileInputRef.current.value = "";
+            }}
           />
 
           {/* Estado final: importação concluída */}
@@ -575,112 +765,332 @@ export function ImportScheduleModal({
                 </Button>
               </div>
             </div>
-          ) : !workbook ? (
-            /* Passo 1: Escolher arquivo */
+          ) : !hasLoadedSource ? (
+            /* Passo 1: Escolher origem (Excel grátis OU PDF/Foto/WhatsApp com IA Pro) */
             <div className="space-y-4">
-              <button
-                type="button"
-                disabled={readingFile}
-                onClick={() => fileInputRef.current?.click()}
-                className="flex min-h-[156px] w-full flex-col items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed border-border/80 bg-muted/20 p-6 text-center transition-colors hover:border-primary/60 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+              {/* Seletor de abas estilo banco digital */}
+              <div
+                role="tablist"
+                aria-label="Tipo de importação de escala"
+                className="grid grid-cols-2 gap-1.5 rounded-2xl border border-border/60 bg-muted/30 p-1"
               >
-                <span className="inline-flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                  <Upload className="size-5" aria-hidden="true" />
-                </span>
-                <div className="space-y-1">
-                  <p className="text-sm font-semibold text-foreground">
-                    {readingFile ? "Lendo planilha..." : "Escolher arquivo Excel (.xlsx, .xls ou .csv)"}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Aceita escala em lista ou grade mensal de hospital (até 5 MB)
-                  </p>
-                </div>
-              </button>
-
-              {fileError && (
-                <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
-                  {fileError}
-                </div>
-              )}
-
-              <div className="space-y-2 rounded-2xl border border-border/60 bg-muted/20 p-4 text-xs text-muted-foreground">
-                <p className="font-semibold text-foreground">Como funciona:</p>
-                <ul className="space-y-1.5 leading-relaxed">
-                  <li>• <strong>Privado e grátis:</strong> a planilha é lida direto no seu aparelho, sem enviar o arquivo para fora.</li>
-                  <li>• <strong>Siglas reconhecidas:</strong> SD, SN, 24h, M, T, Folga, DSR, horários (07:00–19:00) e os seus turnos salvos.</li>
-                  <li>• <strong>Conferência antes de salvar:</strong> nada entra na Agenda sem você revisar; duplicados já vêm desmarcados.</li>
-                </ul>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === "excel"}
+                  onClick={() => setActiveTab("excel")}
+                  className={cn(
+                    "flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-3 text-xs font-semibold transition-colors sm:text-sm",
+                    activeTab === "excel"
+                      ? "bg-card text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <FileSpreadsheet className="size-4 shrink-0" aria-hidden="true" />
+                  <span>Excel / CSV</span>
+                  <span className="hidden rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 sm:inline">
+                    Grátis
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === "ai"}
+                  onClick={() => setActiveTab("ai")}
+                  className={cn(
+                    "flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-3 text-xs font-semibold transition-colors sm:text-sm",
+                    activeTab === "ai"
+                      ? "bg-card text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <Sparkles className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <span>PDF, Foto ou Texto</span>
+                  <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">
+                    Pro
+                  </span>
+                </button>
               </div>
 
-              <p className="text-center text-xs text-muted-foreground">
-                Recebeu a escala em PDF, foto ou mensagem no WhatsApp? A importação com IA chega na próxima atualização.
-              </p>
-            </div>
-          ) : (
-            /* Passo 2 e 3: Filtros, siglas e conferência */
-            <>
-              {/* Barra de arquivo / aba / mês */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/60 bg-muted/20 p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  {workbook.sheets.length > 1 && (
-                    <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                      <span>Aba:</span>
-                      <Select
-                        aria-label="Aba da planilha"
-                        value={String(sheetIndex)}
-                        onChange={(event) => {
-                          setSheetIndex(Number(event.target.value));
-                          setSelectionOverrides({});
-                          setItemOverrides({});
-                          setProfessionalTouched(false);
-                          setProfessionalFilter("");
-                        }}
-                        className="h-9 min-h-[36px] w-auto rounded-lg px-2.5 text-xs"
-                      >
-                        {workbook.sheets.map((s, idx) => (
-                          <option key={`${s.name}-${idx}`} value={idx}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </Select>
-                    </label>
+              {activeTab === "excel" ? (
+                <div className="space-y-4">
+                  <button
+                    type="button"
+                    disabled={readingFile}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex min-h-[156px] w-full flex-col items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed border-border/80 bg-muted/20 p-6 text-center transition-colors hover:border-primary/60 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                  >
+                    <span className="inline-flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                      <Upload className="size-5" aria-hidden="true" />
+                    </span>
+                    <div className="space-y-1">
+                      <p className="text-sm font-semibold text-foreground">
+                        {readingFile ? "Lendo planilha..." : "Escolher arquivo Excel (.xlsx, .xls ou .csv)"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Aceita escala em lista ou grade mensal de hospital (até 5 MB)
+                      </p>
+                    </div>
+                  </button>
+
+                  {fileError && (
+                    <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
+                      {fileError}
+                    </div>
                   )}
 
-                  {(parsed?.layout === "grid_rows" || parsed?.layout === "grid_columns" || parsed?.monthSource === "fallback") && (
-                    <div className="flex items-center gap-1.5">
-                      <Select
-                        aria-label="Mês da escala"
-                        value={String(effectiveMonthIndex)}
-                        onChange={(event) => {
-                          setOverrideMonthIndex(Number(event.target.value));
-                          if (overrideYear === null) setOverrideYear(effectiveYear);
-                          setSelectionOverrides({});
-                        }}
-                        className="h-9 min-h-[36px] w-auto rounded-lg px-2.5 text-xs"
+                  <div className="space-y-2 rounded-2xl border border-border/60 bg-muted/20 p-4 text-xs text-muted-foreground">
+                    <p className="font-semibold text-foreground">Como funciona:</p>
+                    <ul className="space-y-1.5 leading-relaxed">
+                      <li>• <strong>Privado e grátis:</strong> a planilha é lida direto no seu aparelho, sem enviar o arquivo para fora.</li>
+                      <li>• <strong>Siglas reconhecidas:</strong> SD, SN, 24h, M, T, Folga, DSR, horários (07:00–19:00) e os seus turnos salvos.</li>
+                      <li>• <strong>Conferência antes de salvar:</strong> nada entra na Agenda sem você revisar; duplicados já vêm desmarcados.</li>
+                    </ul>
+                  </div>
+                </div>
+              ) : subscriptionLoading ? (
+                <div className="animate-pulse space-y-3 rounded-2xl border border-border/60 bg-muted/20 p-5">
+                  <div className="h-5 w-1/2 rounded-lg bg-muted" />
+                  <div className="h-24 rounded-xl bg-muted" />
+                  <div className="h-11 rounded-xl bg-muted" />
+                </div>
+              ) : !isPro ? (
+                /* Bloqueio Pro (seguro para Play Store TWA: sem preço nem link de compra no app Android) */
+                <div className="space-y-4 rounded-2xl border border-border/70 bg-muted/20 p-5 text-center">
+                  <span className="mx-auto inline-flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                    <Lock className="size-5" aria-hidden="true" />
+                  </span>
+                  <div className="space-y-1.5">
+                    <h3 className="text-base font-bold tracking-tight">
+                      Leitura de PDF, foto e WhatsApp com IA
+                    </h3>
+                    <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                      {isTwa
+                        ? "Este recurso está disponível para contas com plano Pro ativo. Você pode importar planilhas Excel (.xlsx, .xls ou .csv) gratuitamente na outra aba."
+                        : "Envie um print, foto da escala impressa, PDF do hospital ou cole a mensagem do WhatsApp e a IA monta os plantões para você conferir. Recurso exclusivo do plano Pro."}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                    {!isTwa && (
+                      <Link
+                        href="/assinatura"
+                        data-twa-hide="true"
+                        onClick={handleClose}
+                        className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-95"
                       >
-                        {MONTHS.map((label, idx) => (
-                          <option key={label} value={idx}>
-                            {label}
-                          </option>
-                        ))}
-                      </Select>
-                      <Select
-                        aria-label="Ano da escala"
-                        value={String(effectiveYear)}
+                        <Sparkles className="size-4" aria-hidden="true" />
+                        Conhecer plano Pro
+                      </Link>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setActiveTab("excel")}
+                      className="min-h-[44px] rounded-xl border-border/70"
+                    >
+                      Usar Excel grátis
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                /* Fluxo IA ativo (assinantes Pro) */
+                <div className="space-y-4">
+                  {/* Escolha entre Colar texto (WhatsApp) ou Enviar PDF/Foto */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={aiBusy}
+                      onClick={() => {
+                        setAiMode("text");
+                        setAiError("");
+                      }}
+                      className={cn(
+                        "flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-3 text-xs font-semibold transition-colors",
+                        aiMode === "text"
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-border/70 bg-card text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      <MessageSquareText className="size-4 shrink-0" aria-hidden="true" />
+                      <span>Texto / WhatsApp</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={aiBusy}
+                      onClick={() => {
+                        setAiMode("file");
+                        setAiError("");
+                      }}
+                      className={cn(
+                        "flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-3 text-xs font-semibold transition-colors",
+                        aiMode === "file"
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-border/70 bg-card text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      <FileText className="size-4 shrink-0" aria-hidden="true" />
+                      <span>PDF ou Foto</span>
+                    </button>
+                  </div>
+
+                  {aiMode === "text" ? (
+                    <label className="grid gap-1.5 text-xs font-semibold text-foreground">
+                      <span>Cole a mensagem da escala (WhatsApp, e-mail ou lista)</span>
+                      <textarea
+                        rows={6}
+                        disabled={aiBusy}
+                        maxLength={AI_MAX_TEXT_CHARS}
+                        value={aiText}
                         onChange={(event) => {
-                          setOverrideYear(Number(event.target.value));
-                          if (overrideMonthIndex === null) setOverrideMonthIndex(effectiveMonthIndex);
-                          setSelectionOverrides({});
+                          setAiText(event.target.value);
+                          setAiError("");
                         }}
-                        className="h-9 min-h-[36px] w-auto rounded-lg px-2.5 text-xs tabular-nums"
+                        placeholder={"Exemplo:\nEscala Dezembro - Hospital Central\n05/12 - SD (07h às 19h)\n10/12 - SN (19h às 07h)\n15/12 - Plantão 24h"}
+                        className="w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60"
+                      />
+                    </label>
+                  ) : (
+                    <div className="space-y-2.5">
+                      <button
+                        type="button"
+                        disabled={aiBusy}
+                        onClick={() => aiFileInputRef.current?.click()}
+                        className="flex min-h-[136px] w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border/80 bg-muted/20 p-5 text-center transition-colors hover:border-primary/60 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                       >
-                        {yearOptions.map((y) => (
-                          <option key={y} value={y}>
-                            {y}
-                          </option>
-                        ))}
-                      </Select>
+                        <span className="inline-flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                          <Upload className="size-5" aria-hidden="true" />
+                        </span>
+                        <div className="space-y-0.5">
+                          <p className="text-sm font-semibold text-foreground">
+                            {aiPickedFile ? aiPickedFile.name : "Escolher PDF ou foto da escala"}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            PDF, JPG, PNG ou WebP (até 4 MB · fotos grandes são ajustadas automaticamente)
+                          </p>
+                        </div>
+                      </button>
                     </div>
+                  )}
+
+                  <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+                    <span>Seu nome na escala (opcional — ajuda em escalas com vários colegas)</span>
+                    <Input
+                      disabled={aiBusy}
+                      value={aiHintInput ?? nickname ?? ""}
+                      placeholder="Ex.: Dr. Maick ou Ana Paula"
+                      onChange={(event) => setAiHintInput(event.target.value)}
+                    />
+                  </label>
+
+                  {aiError && (
+                    <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
+                      {aiError}
+                    </div>
+                  )}
+
+                  <Button
+                    type="button"
+                    disabled={
+                      aiBusy ||
+                      (aiMode === "text" ? aiText.trim().length < 5 : !aiPickedFile)
+                    }
+                    onClick={() => void runAiExtraction()}
+                    className="min-h-[44px] w-full rounded-xl font-semibold"
+                  >
+                    <Sparkles className="size-4" aria-hidden="true" />
+                    {aiBusy ? "Lendo escala com IA..." : "Ler escala com IA"}
+                  </Button>
+
+                  <p className="text-center text-xs text-muted-foreground">
+                    Até {AI_DAILY_USER_LIMIT} leituras com IA por dia no plano Pro · você confere cada plantão antes de salvar.
+                  </p>
+                </div>
+              )}
+            </div>
+          ) : (
+            /* Passo 2 e 3: Filtros, siglas e conferência (unificado para Excel e IA!) */
+            <>
+              {/* Barra de origem / aba / mês */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/60 bg-muted/20 p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  {aiResult ? (
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <Badge className="bg-primary/15 text-primary">
+                        <Sparkles className="mr-1 size-3" aria-hidden="true" />
+                        Leitura com IA
+                      </Badge>
+                      <span className="font-medium text-foreground">
+                        {MONTHS[effectiveMonthIndex]} {effectiveYear}
+                      </span>
+                      {aiRemainingToday !== null && (
+                        <span className="tabular-nums text-muted-foreground">
+                          · {aiRemainingToday} leitura{aiRemainingToday === 1 ? "" : "s"} restante{aiRemainingToday === 1 ? "" : "s"} hoje
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      {workbook && workbook.sheets.length > 1 && (
+                        <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                          <span>Aba:</span>
+                          <Select
+                            aria-label="Aba da planilha"
+                            value={String(sheetIndex)}
+                            onChange={(event) => {
+                              setSheetIndex(Number(event.target.value));
+                              setSelectionOverrides({});
+                              setItemOverrides({});
+                              setProfessionalTouched(false);
+                              setProfessionalFilter("");
+                            }}
+                            className="h-9 min-h-[36px] w-auto rounded-lg px-2.5 text-xs"
+                          >
+                            {workbook.sheets.map((s, idx) => (
+                              <option key={`${s.name}-${idx}`} value={idx}>
+                                {s.name}
+                              </option>
+                            ))}
+                          </Select>
+                        </label>
+                      )}
+
+                      {(parsed?.layout === "grid_rows" || parsed?.layout === "grid_columns" || parsed?.monthSource === "fallback") && (
+                        <div className="flex items-center gap-1.5">
+                          <Select
+                            aria-label="Mês da escala"
+                            value={String(effectiveMonthIndex)}
+                            onChange={(event) => {
+                              setOverrideMonthIndex(Number(event.target.value));
+                              if (overrideYear === null) setOverrideYear(effectiveYear);
+                              setSelectionOverrides({});
+                            }}
+                            className="h-9 min-h-[36px] w-auto rounded-lg px-2.5 text-xs"
+                          >
+                            {MONTHS.map((label, idx) => (
+                              <option key={label} value={idx}>
+                                {label}
+                              </option>
+                            ))}
+                          </Select>
+                          <Select
+                            aria-label="Ano da escala"
+                            value={String(effectiveYear)}
+                            onChange={(event) => {
+                              setOverrideYear(Number(event.target.value));
+                              if (overrideMonthIndex === null) setOverrideMonthIndex(effectiveMonthIndex);
+                              setSelectionOverrides({});
+                            }}
+                            className="h-9 min-h-[36px] w-auto rounded-lg px-2.5 text-xs tabular-nums"
+                          >
+                            {yearOptions.map((y) => (
+                              <option key={y} value={y}>
+                                {y}
+                              </option>
+                            ))}
+                          </Select>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
 
@@ -689,7 +1099,7 @@ export function ImportScheduleModal({
                   variant="ghost"
                   size="sm"
                   disabled={saving}
-                  onClick={() => fileInputRef.current?.click()}
+                  onClick={backToSourcePicker}
                   className="min-h-[36px] rounded-lg text-xs font-semibold"
                 >
                   <RefreshCw className="size-3.5" /> Trocar arquivo
@@ -697,14 +1107,14 @@ export function ImportScheduleModal({
               </div>
 
               {/* Filtro de profissional (quando há mais de 1 nome na escala) */}
-              {baseParsed && baseParsed.professionals.length > 1 && (
+              {allProfessionals.length > 1 && (
                 <div className="space-y-2.5 rounded-2xl border border-border/60 bg-card p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <label htmlFor="import-prof-filter" className="text-xs font-semibold text-foreground">
                       Qual é o seu nome nessa escala?
                     </label>
                     <span className="text-[11px] tabular-nums text-muted-foreground">
-                      {baseParsed.professionals.length} nomes encontrados
+                      {allProfessionals.length} nomes encontrados
                     </span>
                   </div>
                   <Input
@@ -718,7 +1128,7 @@ export function ImportScheduleModal({
                     }}
                   />
                   <div className="flex flex-wrap gap-1.5">
-                    {baseParsed.professionals.slice(0, 12).map((name) => {
+                    {allProfessionals.slice(0, 12).map((name) => {
                       const active = effectiveProfessional === name;
                       return (
                         <button
@@ -744,7 +1154,7 @@ export function ImportScheduleModal({
                 </div>
               )}
 
-              {/* Siglas novas encontradas */}
+              {/* Siglas novas encontradas (somente no modo Excel) */}
               {parsed && parsed.unknownSiglas.length > 0 && (
                 <div className="space-y-3 rounded-2xl border border-amber-500/35 bg-amber-500/10 p-3.5">
                   <div className="flex items-start gap-2">
@@ -828,97 +1238,99 @@ export function ImportScheduleModal({
               )}
 
               {/* Painel recolhível de Memória de Siglas */}
-              <div className="rounded-2xl border border-border/60 bg-card">
-                <button
-                  type="button"
-                  onClick={() => setShowSiglaMemory((v) => !v)}
-                  className="flex min-h-[44px] w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-semibold text-foreground"
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <BookmarkCheck className="size-4 text-primary" aria-hidden="true" />
-                    <span>Memória de siglas ({savedRulesList.length} personalizada{savedRulesList.length === 1 ? "" : "s"})</span>
-                  </span>
-                  {showSiglaMemory ? <ChevronUp className="size-4 text-muted-foreground" /> : <ChevronDown className="size-4 text-muted-foreground" />}
-                </button>
+              {workbook && (
+                <div className="rounded-2xl border border-border/60 bg-card">
+                  <button
+                    type="button"
+                    onClick={() => setShowSiglaMemory((v) => !v)}
+                    className="flex min-h-[44px] w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-semibold text-foreground"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <BookmarkCheck className="size-4 text-primary" aria-hidden="true" />
+                      <span>Memória de siglas ({savedRulesList.length} personalizada{savedRulesList.length === 1 ? "" : "s"})</span>
+                    </span>
+                    {showSiglaMemory ? <ChevronUp className="size-4 text-muted-foreground" /> : <ChevronDown className="size-4 text-muted-foreground" />}
+                  </button>
 
-                {showSiglaMemory && (
-                  <div className="space-y-3 border-t border-border/60 p-3.5">
-                    <p className="text-xs text-muted-foreground">
-                      Personalize qualquer sigla do seu hospital (ex.: se o <strong>SD</strong> aí for 08:00–20:00). Fica salvo neste aparelho.
-                    </p>
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                      <label className="grid gap-1 text-[11px] font-medium text-muted-foreground">
-                        <span>Sigla</span>
-                        <Input
-                          placeholder="Ex.: SD"
-                          value={newRuleCode}
-                          onChange={(event) => setNewRuleCode(event.target.value)}
-                        />
-                      </label>
-                      <label className="grid gap-1 text-[11px] font-medium text-muted-foreground">
-                        <span>Início</span>
-                        <Input
-                          type="time"
-                          disabled={newRuleIgnore}
-                          value={newRuleStart}
-                          onChange={(event) => setNewRuleStart(event.target.value)}
-                        />
-                      </label>
-                      <label className="grid gap-1 text-[11px] font-medium text-muted-foreground">
-                        <span>Fim</span>
-                        <Input
-                          type="time"
-                          disabled={newRuleIgnore}
-                          value={newRuleEnd}
-                          onChange={(event) => setNewRuleEnd(event.target.value)}
-                        />
-                      </label>
-                      <div className="flex items-end">
-                        <Button
-                          type="button"
-                          onClick={addCustomRule}
-                          className="min-h-[44px] w-full rounded-xl text-xs font-semibold"
-                        >
-                          Salvar sigla
-                        </Button>
-                      </div>
-                    </div>
-                    <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-2 text-xs text-muted-foreground">
-                      <input
-                        type="checkbox"
-                        checked={newRuleIgnore}
-                        onChange={(event) => setNewRuleIgnore(event.target.checked)}
-                        className="size-4 rounded accent-primary"
-                      />
-                      <span>Ignorar esta sigla (folga / ausência)</span>
-                    </label>
-
-                    {savedRulesList.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        {savedRulesList.map((rule) => (
-                          <span
-                            key={rule.code}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-border/70 bg-muted/30 px-2.5 py-1 text-xs"
+                  {showSiglaMemory && (
+                    <div className="space-y-3 border-t border-border/60 p-3.5">
+                      <p className="text-xs text-muted-foreground">
+                        Personalize qualquer sigla do seu hospital (ex.: se o <strong>SD</strong> aí for 08:00–20:00). Fica salvo neste aparelho.
+                      </p>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        <label className="grid gap-1 text-[11px] font-medium text-muted-foreground">
+                          <span>Sigla</span>
+                          <Input
+                            placeholder="Ex.: SD"
+                            value={newRuleCode}
+                            onChange={(event) => setNewRuleCode(event.target.value)}
+                          />
+                        </label>
+                        <label className="grid gap-1 text-[11px] font-medium text-muted-foreground">
+                          <span>Início</span>
+                          <Input
+                            type="time"
+                            disabled={newRuleIgnore}
+                            value={newRuleStart}
+                            onChange={(event) => setNewRuleStart(event.target.value)}
+                          />
+                        </label>
+                        <label className="grid gap-1 text-[11px] font-medium text-muted-foreground">
+                          <span>Fim</span>
+                          <Input
+                            type="time"
+                            disabled={newRuleIgnore}
+                            value={newRuleEnd}
+                            onChange={(event) => setNewRuleEnd(event.target.value)}
+                          />
+                        </label>
+                        <div className="flex items-end">
+                          <Button
+                            type="button"
+                            onClick={addCustomRule}
+                            className="min-h-[44px] w-full rounded-xl text-xs font-semibold"
                           >
-                            <strong>{rule.code}</strong>
-                            <span className="tabular-nums text-muted-foreground">
-                              {rule.ignore ? "Folga" : `${rule.hora_inicio}–${rule.hora_fim}`}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label={`Remover regra ${rule.code}`}
-                              onClick={() => deleteSiglaRule(rule.code)}
-                              className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </button>
-                          </span>
-                        ))}
+                            Salvar sigla
+                          </Button>
+                        </div>
                       </div>
-                    )}
-                  </div>
-                )}
-              </div>
+                      <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                        <input
+                          type="checkbox"
+                          checked={newRuleIgnore}
+                          onChange={(event) => setNewRuleIgnore(event.target.checked)}
+                          className="size-4 rounded accent-primary"
+                        />
+                        <span>Ignorar esta sigla (folga / ausência)</span>
+                      </label>
+
+                      {savedRulesList.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {savedRulesList.map((rule) => (
+                            <span
+                              key={rule.code}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-border/70 bg-muted/30 px-2.5 py-1 text-xs"
+                            >
+                              <strong>{rule.code}</strong>
+                              <span className="tabular-nums text-muted-foreground">
+                                {rule.ignore ? "Folga" : `${rule.hora_inicio}–${rule.hora_fim}`}
+                              </span>
+                              <button
+                                type="button"
+                                aria-label={`Remover regra ${rule.code}`}
+                                onClick={() => deleteSiglaRule(rule.code)}
+                                className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"
+                              >
+                                <Trash2 className="size-3.5" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {siglaFeedback && (
                 <p role="status" className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
@@ -988,10 +1400,10 @@ export function ImportScheduleModal({
                 )}
               </div>
 
-              {/* Avisos do parser */}
-              {parsed && parsed.warnings.length > 0 && (
+              {/* Avisos do parser ou IA */}
+              {activeWarnings.length > 0 && (
                 <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200">
-                  {parsed.warnings.map((w) => (
+                  {activeWarnings.map((w) => (
                     <p key={w}>{w}</p>
                   ))}
                 </div>
@@ -1046,7 +1458,7 @@ export function ImportScheduleModal({
 
                 {resolvedRows.length === 0 ? (
                   <div className="rounded-2xl border border-border/60 bg-muted/20 p-5 text-center text-xs text-muted-foreground">
-                    Nenhum plantão pronto nesta visualização ainda. Confira o nome selecionado ou configure as siglas acima.
+                    Nenhum plantão pronto nesta visualização ainda. Confira o nome selecionado ou tente outro arquivo.
                   </div>
                 ) : (
                   <ul className="space-y-2">
@@ -1223,7 +1635,7 @@ export function ImportScheduleModal({
         </div>
 
         {/* Rodapé fixo com progresso e ação principal */}
-        {workbook && !importedShifts && (
+        {hasLoadedSource && !importedShifts && (
           <div className="space-y-2.5 border-t border-border/60 bg-card px-5 py-3.5">
             {saving && (
               <div className="space-y-1.5">
