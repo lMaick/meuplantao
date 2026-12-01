@@ -4,7 +4,8 @@ export type CacheResource =
   | "obligations"
   | "places"
   | "contacts"
-  | "shift_templates";
+  | "shift_templates"
+  | "shift_handoffs";
 
 export const DEFAULT_FRESH_TTL_MS = 15_000;
 export const MAX_STALE_TTL_MS = 5 * 60_000;
@@ -65,6 +66,7 @@ export function createDataCache(options?: { isEnabled?: () => boolean }): DataCa
       "places",
       "contacts",
       "shift_templates",
+      "shift_handoffs",
     ] as const) {
       nextGeneration(resource);
     }

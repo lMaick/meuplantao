@@ -27,7 +27,17 @@ import { resolveRealizedDefaults } from "@/lib/shifts/place-defaults";
 import { PaywallModal } from "@/components/subscription";
 import { canCreateShift, useSubscription } from "@/lib/subscription";
 import { useIsTwa } from "@/lib/twa/use-is-twa";
-import { listContacts } from "@/lib/contacts";
+import { listContacts, type Contact } from "@/lib/contacts";
+import { ShiftHandoffCard } from "@/components/shifts/shift-handoff-card";
+import { HANDOFF_KIND_SHORT, isPendingHandoff } from "@/lib/shifts/handoff";
+import {
+  getShiftHandoff,
+  removeShiftHandoff,
+  setShiftHandoffResolved,
+  upsertShiftHandoff,
+  type ShiftHandoff,
+  type ShiftHandoffInput,
+} from "@/lib/shifts/handoffs-dal";
 import { cn } from "cn";
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -42,6 +52,8 @@ type Detail = {
   /** Local completo (com valor e prazo padrão), para sugerir os dados do plantão realizado. */
   placeData: Place | null;
   responsible: string;
+  contacts: Contact[];
+  handoff: ShiftHandoff | null;
 };
 
 export default function ShiftDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -66,11 +78,12 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
         setState("missing");
         return;
       }
-      const [os, ps, places, contacts] = await Promise.all([
+      const [os, ps, places, contacts, handoff] = await Promise.all([
         listObligations(),
         listPayments(),
         listPlaces(),
         listContacts(),
+        getShiftHandoff(shift.id),
       ]);
       const o = os.find((x) => x.shift_id === shift.id) ?? null;
       setDetail({
@@ -83,6 +96,8 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
           ? places.find((x) => x.id === o.responsavel_place_id)?.nome ?? "Local não encontrado"
           : contacts.find((x) => x.id === o?.responsavel_contact_id)?.nome ??
             (o ? "Contato não encontrado" : "Não informado"),
+        contacts,
+        handoff,
       });
       setState("ready");
     } catch {
@@ -191,6 +206,61 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
     }
   }
 
+  function ensureCanMutate(): boolean {
+    if (trial && !canCreateShift(trial)) {
+      if (isTwa) setPaywallOpen(true);
+      else router.push("/assinatura");
+      return false;
+    }
+    return true;
+  }
+
+  async function saveHandoffAction(input: ShiftHandoffInput) {
+    if (!detail) return;
+    setMessage("");
+    setNotice("");
+    const hasActivePayments = detail.payments.some((p) => p.status === "registrado");
+    if (input.kind === "repassado" && hasActivePayments) {
+      throw new Error("Não é possível repassar um plantão que já tem pagamento registrado. Cancele o pagamento primeiro.");
+    }
+    // Se repassou a colega e o plantão ainda está ativo, cancela primeiro via RPC atômica
+    // para manter 100% da integridade financeira antes de gravar o histórico do repasse.
+    if (input.kind === "repassado" && detail.shift.status !== "cancelado") {
+      await saveShiftWithObligation(detail.shift.id, {
+        place_id: detail.shift.place_id,
+        data: detail.shift.data,
+        hora_inicio: detail.shift.hora_inicio,
+        hora_fim: detail.shift.hora_fim,
+        valor_previsto: null,
+        status: "cancelado",
+        data_prevista: null,
+        responsavel_place_id: null,
+        responsavel_contact_id: null,
+      });
+    }
+    await upsertShiftHandoff(input);
+    await load(id);
+    setNotice(
+      input.kind === "repassado"
+        ? `Plantão repassado para ${input.colleague_name} e marcado como cancelado na sua Agenda.`
+        : `Registro de troca/repasse com ${input.colleague_name} salvo.`,
+    );
+  }
+
+  async function toggleHandoffResolvedAction(resolved: boolean) {
+    if (!detail) return;
+    await setShiftHandoffResolved(detail.shift.id, resolved);
+    await load(id);
+    setNotice(resolved ? "Troca marcada como acertada." : "Troca reaberta como pendente de devolução.");
+  }
+
+  async function removeHandoffAction() {
+    if (!detail) return;
+    await removeShiftHandoff(detail.shift.id);
+    await load(id);
+    setNotice("Registro de troca/repasse removido.");
+  }
+
   if (state === "loading") {
     return (
       <main
@@ -292,6 +362,14 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
               ) : (
                 <FinancialStatusBadge status={shift.status} />
               )}
+              {detail.handoff && (
+                <Badge
+                  variant={isPendingHandoff(detail.handoff) ? "warning" : "info"}
+                  dot={isPendingHandoff(detail.handoff)}
+                >
+                  {HANDOFF_KIND_SHORT[detail.handoff.kind]} · {detail.handoff.colleague_name}
+                </Badge>
+              )}
             </div>
           </div>
 
@@ -390,6 +468,31 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
           </div>
         </Card>
       </section>
+
+      {/* Troca e Repasse com Colega */}
+      <ShiftHandoffCard
+        shift={shift}
+        placeName={detail.place}
+        hasActivePayments={detail.payments.some((p) => p.status === "registrado")}
+        handoff={detail.handoff}
+        contacts={detail.contacts}
+        onContactCreated={(contact) =>
+          setDetail((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  contacts: prev.contacts.some((c) => c.id === contact.id)
+                    ? prev.contacts
+                    : [...prev.contacts, contact],
+                }
+              : prev,
+          )
+        }
+        onSave={saveHandoffAction}
+        onToggleResolved={toggleHandoffResolvedAction}
+        onRemove={removeHandoffAction}
+        onRequireEntitlement={ensureCanMutate}
+      />
 
       {/* Seção Financeira e Progresso */}
       {shift.status !== "realizado" ? (
