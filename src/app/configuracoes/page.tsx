@@ -3,6 +3,7 @@ import { HolidayPrefsFields } from "@/components/preferences/holiday-prefs-field
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmailAlertsToggle } from "@/components/notifications/email-alerts-toggle";
+import { CalendarSyncCard } from "@/components/calendar/calendar-sync-card";
 import { SubscriptionCard } from "@/components/subscription";
 import { RestartToursButton } from "@/components/tour/restart-tours-button";
 
@@ -41,6 +42,16 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         </p>
         <div className="mt-5 border-t border-border/80 pt-5">
           <ThemeToggle />
+        </div>
+      </Card>
+
+      <Card id="agenda" className="scroll-mt-24 p-5 sm:p-6">
+        <h2 className="text-lg font-bold tracking-tight text-foreground">Google Agenda e calendário (.ics)</h2>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Sincronize seus plantões automaticamente no Google Agenda ou baixe o arquivo .ics.
+        </p>
+        <div className="mt-5 border-t border-border/80 pt-5">
+          <CalendarSyncCard />
         </div>
       </Card>
 
