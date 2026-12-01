@@ -18,7 +18,7 @@ import {
 } from "@/lib/billing/rate-limit";
 import { captureError, captureRateLimitHit } from "@/lib/observability";
 import { proDaysRemainingUntil } from "@/lib/subscription/trial";
-import { createAdminClient, createAuthenticatedClient } from "@/lib/supabase/server";
+import { createAuthenticatedClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,7 +35,7 @@ function fail(status: number, error: string, extraHeaders?: Record<string, strin
 
 /**
  * Leitura de escala com IA (PDF, foto ou texto do WhatsApp).
- * - Exige usuário autenticado + assinatura Pro ativa (verificada no servidor).
+ * - Exige usuário autenticado + assinatura Pro ativa (verificada no servidor via RLS).
  * - Aplica limite distribuído por IP, rajada e cota diária por usuário (fail-closed em produção).
  * - Nunca grava no banco: apenas devolve candidatos estruturados para a tela de conferência.
  */
@@ -48,10 +48,13 @@ export async function POST(request: NextRequest) {
     return fail(415, "Formato de pedido inválido.");
   }
 
+  const providerConfig = resolveAiProviderConfig();
   const limiterOn = isBillingRateLimitEnabled();
   const ipHash = limiterOn ? hashIpForLog(getClientIp(request)) : "unknown";
 
-  if (limiterOn) {
+  // Só aplica o teto distribuído por IP antes da autenticação quando há provedor de IA ativo
+  // (em prévias sem chave de IA ou sem service_role, o retorno amigável 503 abaixo responde direto).
+  if (providerConfig && limiterOn) {
     const ipDecision = await checkBillingLimit(
       billingLimitKey("ai_import", "ip", ipHash),
       AI_IP_BURST_LIMIT,
@@ -89,9 +92,8 @@ export async function POST(request: NextRequest) {
     }
     userId = authData.user.id;
 
-    // 1. Confirma plano Pro ativo no servidor (nunca confia no cliente).
-    const admin = createAdminClient();
-    const { data: sub, error: subError } = await admin
+    // 1. Confirma plano Pro ativo no servidor via RLS da própria sessão (nunca confia no cliente).
+    const { data: sub, error: subError } = await supabase
       .from("subscriptions")
       .select("status, current_period_end")
       .eq("user_id", userId)
@@ -117,7 +119,6 @@ export async function POST(request: NextRequest) {
     }
 
     // 2. Confirma se o provedor de IA está configurado antes de consumir cota do usuário.
-    const providerConfig = resolveAiProviderConfig();
     if (!providerConfig) {
       return fail(
         503,
