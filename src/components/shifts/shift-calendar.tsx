@@ -9,6 +9,7 @@ import {
   Ban,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock3,
@@ -417,37 +418,48 @@ export function ShiftCalendar({
   return (
     <main className="min-h-screen bg-background text-foreground">
       {/* Top Header */}
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-5 sm:px-6">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[.2em] text-primary">MeuPlantão</p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight">Agenda de plantões</h1>
-          </div>
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <Button variant="outline" onClick={() => setSharing(true)} className="min-h-[44px] flex-1 sm:flex-none">
-              <Share2 className="size-4" /> Compartilhar escala
-            </Button>
-            <span data-tour="agenda-novo" className="inline-flex flex-1 rounded-md sm:flex-none">
-            <Button onClick={openNew} className="min-h-[44px] w-full">
+      <header className="mx-auto flex max-w-6xl flex-col gap-3 px-4 pt-5 pb-2 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Agenda</h1>
+          <Link
+            href="/configuracoes#agenda"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:hidden"
+          >
+            <CalendarDays className="size-4 shrink-0 text-primary" aria-hidden="true" />
+            <span>Google Agenda</span>
+          </Link>
+        </div>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <Link
+            href="/configuracoes#agenda"
+            className="hidden min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:inline-flex"
+          >
+            <CalendarDays className="size-4 shrink-0 text-primary" aria-hidden="true" />
+            <span>Google Agenda</span>
+          </Link>
+          <Button variant="outline" onClick={() => setSharing(true)} className="min-h-[44px] flex-1 rounded-xl border-border/70 bg-card sm:flex-none">
+            <Share2 className="size-4" /> Compartilhar escala
+          </Button>
+          <span data-tour="agenda-novo" className="inline-flex flex-1 rounded-xl sm:flex-none">
+            <Button onClick={openNew} className="min-h-[44px] w-full rounded-xl font-semibold">
               <Plus className="size-4" /> Novo plantão
             </Button>
-            </span>
-          </div>
+          </span>
         </div>
       </header>
 
       {/* Main Grid: Monthly Calendar + Day Agenda */}
-      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[1fr_340px]">
+      <div className="mx-auto grid max-w-6xl gap-5 px-4 py-4 sm:px-6 sm:py-5 lg:grid-cols-[1fr_340px]">
         {/* Month Calendar Section */}
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
+        <section className="rounded-2xl border border-border/60 bg-card p-4 sm:p-5">
           {/* Month Navigation */}
           <div data-tour="agenda-mes" className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <Button
                 variant="outline"
                 size="icon"
                 aria-label="Mês anterior"
-                className="min-h-[44px] min-w-[44px]"
+                className="min-h-[44px] min-w-[44px] rounded-xl border-border/70"
                 onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))}
               >
                 <ChevronLeft className="size-4" />
@@ -456,19 +468,19 @@ export function ShiftCalendar({
                 variant="outline"
                 size="icon"
                 aria-label="Próximo mês"
-                className="min-h-[44px] min-w-[44px]"
+                className="min-h-[44px] min-w-[44px] rounded-xl border-border/70"
                 onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1))}
               >
                 <ChevronRight className="size-4" />
               </Button>
-              <h2 className="ml-2 text-lg font-semibold tracking-tight">
+              <h2 className="ml-2 text-lg font-bold tracking-tight">
                 {months[cursor.getMonth()]}{" "}
-                <span className="text-muted-foreground">{cursor.getFullYear()}</span>
+                <span className="font-semibold tabular-nums text-muted-foreground">{cursor.getFullYear()}</span>
               </h2>
             </div>
             <Button
               variant="ghost"
-              className="min-h-[44px]"
+              className="min-h-[44px] rounded-xl font-semibold text-primary hover:bg-primary/10 hover:text-primary"
               onClick={() => {
                 setCursor(new Date(today.getFullYear(), today.getMonth(), 1));
                 setSelected(iso(today));
@@ -683,13 +695,13 @@ export function ShiftCalendar({
 
         {/* Day Agenda Aside */}
         <div data-tour="agenda-dia" className="grid min-w-0">
-        <aside className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-5">
+        <aside className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-4">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <p className="text-xs font-medium text-muted-foreground">
                 Plantões do dia
               </p>
-              <h2 className="mt-1 text-lg font-bold capitalize text-foreground">
+              <h2 className="mt-0.5 text-lg font-bold capitalize tracking-tight text-foreground">
                 {new Date(`${selected}T12:00:00`).toLocaleDateString("pt-BR", {
                   weekday: "short",
                   day: "numeric",
@@ -697,9 +709,9 @@ export function ShiftCalendar({
                 })}
               </h2>
             </div>
-            <div className="rounded-xl bg-primary/10 p-2 text-primary ring-1 ring-primary/20 shrink-0">
-              <CalendarDays className="size-5 shrink-0" />
-            </div>
+            <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums text-muted-foreground">
+              {selectedShifts.length} {selectedShifts.length === 1 ? "plantão" : "plantões"}
+            </span>
           </div>
 
           {selectedHoliday && (
@@ -761,55 +773,55 @@ export function ShiftCalendar({
                 return (
                   <div
                     key={s.id}
-                    className="group relative overflow-hidden rounded-2xl border border-border/80 bg-card p-4 transition-all hover:border-primary/40 hover:shadow-md space-y-3"
+                    className="rounded-2xl border border-border/60 bg-background/60 p-3.5 transition-colors hover:border-primary/35 space-y-2.5"
                   >
-                    <div className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-primary/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
                     <div className="flex items-start justify-between gap-2">
-                      <div className="space-y-1">
-                        <h3 className="font-bold text-foreground text-base leading-snug">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <Link
+                          href={`/calendario/plantao/${s.id}`}
+                          className="block truncate text-sm font-bold leading-snug text-foreground hover:text-primary"
+                        >
                           {template && <><TemplateDot template={template} />{template.nome} · </>}{name(s.place_id)}
-                        </h3>
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                          <span className="flex items-center gap-1">
-                            <Clock3 className="size-3.5 shrink-0 text-muted-foreground" />
+                        </Link>
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                          <span className="inline-flex items-center gap-1">
+                            <Clock3 className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                             <span>
                               {s.hora_inicio.slice(0, 5)} – {s.hora_fim.slice(0, 5)}
                             </span>
                           </span>
-                          <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-foreground">
+                          <span className="inline-flex items-center gap-1 font-medium text-muted-foreground">
                             {isNight ? (
-                              <Moon className="size-3 text-indigo-500" />
+                              <Moon className="size-3 text-indigo-500" aria-hidden="true" />
                             ) : (
-                              <Sun className="size-3 text-amber-500" />
+                              <Sun className="size-3 text-amber-500" aria-hidden="true" />
                             )}
                             <span>{isNight ? "Noturno" : "Diurno"}</span>
                           </span>
                         </div>
                       </div>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Editar plantão em ${name(s.place_id)}`}
-                        onClick={() => setEditing(s)}
-                        className="min-h-[44px] min-w-[44px]"
-                      >
-                        <Pencil className="size-4 text-muted-foreground" />
-                      </Button>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {s.valor_previsto !== null && (
+                          <span className="valor-sensivel text-sm font-bold tabular-nums tracking-tight text-foreground">
+                            {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
+                              Number(s.valor_previsto)
+                            )}
+                          </span>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Editar plantão em ${name(s.place_id)}`}
+                          onClick={() => setEditing(s)}
+                          className="min-h-[44px] min-w-[44px] rounded-xl"
+                        >
+                          <Pencil className="size-4 text-muted-foreground" />
+                        </Button>
+                      </div>
                     </div>
 
-                    {s.valor_previsto !== null && (
-                      <div className="flex items-center justify-between text-xs pt-1">
-                        <span className="text-muted-foreground">Valor do plantão:</span>
-                        <span className="valor-sensivel font-mono font-bold text-foreground">
-                          {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
-                            Number(s.valor_previsto)
-                          )}
-                        </span>
-                      </div>
-                    )}
-
-                    <div className="flex items-center justify-between border-t border-border/60 pt-2.5">
-                      <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-between border-t border-border/50 pt-2">
+                      <div className="flex items-center gap-1.5">
                         <Badge
                           tone={
                             s.status === "realizado"
@@ -823,7 +835,7 @@ export function ShiftCalendar({
                           {labels[s.status]}
                         </Badge>
                         {s.status === "realizado" && isQuitado && (
-                          <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-md border border-emerald-500/20">
+                          <span className="rounded-md border border-emerald-500/20 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                             Quitado
                           </span>
                         )}
@@ -852,7 +864,7 @@ export function ShiftCalendar({
             )}
           </div>
 
-          <Button className="w-full min-h-[44px]" variant="outline" onClick={openNew}>
+          <Button className="w-full min-h-[44px] rounded-xl border-border/70" variant="outline" onClick={openNew}>
             <Plus className="size-4" /> Adicionar neste dia
           </Button>
         </aside>
@@ -1237,23 +1249,50 @@ function Form({
           </button>
         </div>
 
-        <fieldset disabled={busy || locked} className="mt-5 grid gap-5">
+        <fieldset disabled={busy || locked} className="mt-4 grid gap-4">
           <div className="grid gap-3">
-            <div>
-              <h3 className="text-sm font-semibold text-foreground">Quando e onde?</h3>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Informe o local e o horário do plantão.
-              </p>
-            </div>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Quando e onde</h3>
           {templateState === "error" && <p role="status" className="text-xs text-muted-foreground">Turnos salvos indisponíveis. Você pode preencher o plantão normalmente.</p>}
           {templateState === "ready" && templates.length > 0 && (
-            <label className="grid gap-1.5 text-sm font-medium">
-              Turno salvo
-              <Select value={templateId} onChange={(event) => chooseTemplate(event.target.value)}>
-                <option value="">Sem turno salvo</option>
-                {templates.map((item) => <option key={item.id} value={item.id}>{item.nome} · {places.find((place) => place.id === item.place_id)?.nome}</option>)}
-              </Select>
-            </label>
+            <div className="grid gap-1.5">
+              <p id="shift-templates-label" className="text-xs font-semibold text-muted-foreground">
+                Turnos salvos
+              </p>
+              <div role="group" aria-labelledby="shift-templates-label" className="flex flex-wrap gap-2">
+                {templates.map((item) => {
+                  const selectedTemplate = templateId === item.id;
+                  const placeLabel = places.find((place) => place.id === item.place_id)?.nome;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={selectedTemplate}
+                      onClick={() => chooseTemplate(selectedTemplate ? "" : item.id)}
+                      className={cn(
+                        "inline-flex min-h-[44px] max-w-full cursor-pointer touch-manipulation items-center gap-1.5 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                        selectedTemplate
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border/70 bg-muted/40 text-foreground hover:border-primary/40 hover:bg-muted"
+                      )}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "size-2 shrink-0 rounded-full",
+                          selectedTemplate ? "bg-primary-foreground" : templateColors[item.cor]
+                        )}
+                      />
+                      <span className="truncate">{item.nome}</span>
+                      {placeLabel && (
+                        <span className={cn("truncate font-normal", selectedTemplate ? "text-primary-foreground/85" : "text-muted-foreground")}>
+                          · {placeLabel}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           )}
           {(templateId || originalTemplate) && <Input type="hidden" name="template_id" value={templateId} />}
           {showPresets && (
@@ -1368,13 +1407,8 @@ function Form({
 
           </div>
 
-          <div className="grid gap-3 border-t border-border pt-5">
-            <div>
-              <h3 className="text-sm font-semibold text-foreground">Valor e recebimento</h3>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                O valor pode ser planejado agora. Os dados de recebimento entram quando o plantão for realizado.
-              </p>
-            </div>
+          <div className="grid gap-3 border-t border-border/60 pt-4">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Valor e recebimento</h3>
 
           <div className="grid gap-1.5 text-sm font-medium text-foreground">
             <label htmlFor="shift-valor">Valor do plantão (R$)</label>
@@ -1492,13 +1526,8 @@ function Form({
             </div>
           )}
 
-          <div className="grid gap-3 border-t border-border pt-5">
-            <div>
-              <h3 className="text-sm font-semibold text-foreground">Situação do plantão</h3>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Defina se o plantão está agendado, se já foi realizado ou se foi cancelado.
-              </p>
-            </div>
+          <div className="grid gap-3 border-t border-border/60 pt-4">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Situação</h3>
 
             <Input type="hidden" name="status" value={status} />
 
@@ -1627,13 +1656,11 @@ function Form({
                   </span>
                 )}
               </span>
-              <ChevronRight
-                aria-hidden="true"
-                className={cn(
-                  "size-4 shrink-0 text-muted-foreground transition-transform duration-[190ms] ease-out motion-reduce:transition-none",
-                  repeatOpen && "rotate-90"
-                )}
-              />
+              {repeatOpen ? (
+                <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+              ) : (
+                <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+              )}
             </button>
             <div
               id="repeat-panel"
