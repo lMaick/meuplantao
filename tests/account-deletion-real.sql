@@ -102,6 +102,40 @@ begin
   return v_total;
 end $$;
 
+-- Deterministic Bahia clock for due dates, plus a live clock for retry/claim.
+do $$
+declare
+  owner_id uuid := '00000000-0000-0000-0000-0000000000d1';
+  other_id uuid := '00000000-0000-0000-0000-0000000000d2';
+  target_time timestamp := (now() at time zone 'America/Bahia') + interval '118 minutes';
+  device uuid;
+  scheduled uuid;
+  test_noon timestamptz := (current_date + time '12:00') at time zone 'America/Bahia';
+begin
+  perform pg_temp.must(public.register_push_device(owner_id,'https://example.invalid/qa','k','a',true),'cadastro push');
+  perform pg_temp.must(public.register_push_device(owner_id,'https://example.invalid/qa','k','a',true),'cadastro idempotente');
+  perform pg_temp.must(not public.register_push_device(other_id,'https://example.invalid/qa','k','a',true),'outro titular bloqueado');
+  select id into strict device from public.push_devices where user_id=owner_id;
+  select id into strict scheduled from public.shifts where user_id=owner_id and status='agendado';
+  update public.shifts set data=target_time::date, hora_inicio=target_time::time,
+    hora_fim=(target_time+interval '6 hours')::time where id=scheduled;
+  perform pg_temp.must(exists(select from public.due_push_reminders(now()) where device_id=device and kind='shift'),'plantão próximo');
+  perform pg_temp.must(not exists(select from public.due_push_reminders(now()-interval '10 minutes') where device_id=device and kind='shift'),'plantão ainda distante');
+  perform pg_temp.must(exists(select from public.claim_push_reminders() where device_id=device and kind='shift'),'primeira reserva');
+  perform pg_temp.must(not exists(select from public.claim_push_reminders() where device_id=device and kind='shift'),'reserva impede duplicação');
+  update public.push_deliveries set retry_after=now()-interval '1 minute' where device_id=device;
+  perform pg_temp.must(exists(select from public.claim_push_reminders() where device_id=device and kind='shift'),'reserva expirada recuperada');
+  update public.push_deliveries set sent=true, retry_after=now()-interval '1 minute' where device_id=device;
+  perform pg_temp.must(not exists(select from public.claim_push_reminders() where device_id=device and kind='shift'),'enviado não repete');
+  update public.obligations set data_prevista=current_date-1 where user_id=owner_id;
+  perform pg_temp.must(exists(select from public.due_push_reminders(test_noon) where device_id=device and kind='overdue'),'saldo aberto no dia seguinte');
+  perform pg_temp.must(not exists(select from public.due_push_reminders(test_noon+interval '1 day') where device_id=device and kind='overdue'),'não repete nos dias seguintes');
+  perform pg_temp.must(not has_table_privilege('authenticated','public.push_devices','SELECT'),'inscrições privadas');
+  perform pg_temp.must(not has_function_privilege('anon','public.claim_push_reminders()','EXECUTE'),'reserva restrita ao servidor');
+  perform pg_temp.must(exists(select from cron.job where jobname='meuplantao-push-reminders'
+    and active and schedule='*/5 * * * *'),'agendamento ativo no Supabase de teste');
+end $$;
+
 create temp table before_b as
   select pg_temp.rows_of('00000000-0000-0000-0000-0000000000d2') as total;
 select pg_temp.must((select total from before_b) >= 14, 'massa de teste criada');
@@ -184,6 +218,6 @@ select pg_temp.must(
   not (public.delete_account('00000000-0000-0000-0000-0000000000d1')->>'deleted')::boolean,
   'segunda exclusão não faz nada');
 
-select pg_temp.must((select contract_version from public.schema_contract where id = 1) = '1.6.0', 'contrato 1.6.0');
+select pg_temp.must((select contract_version from public.schema_contract where id = 1) = '1.7.0', 'contrato 1.7.0');
 
 rollback;

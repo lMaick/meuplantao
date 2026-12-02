@@ -30,6 +30,7 @@ export const MACHINE_TO_MACHINE_PATHS = [
   // Avisos por e-mail: o cron é autenticado por `Authorization: Bearer CRON_SECRET`
   // (fail-closed no handler) e o descadastro por token opaco no POST (RFC 8058).
   "/api/cron/email-alerts",
+  "/api/cron/push-alerts",
   "/api/email/unsubscribe",
   // Formulário público de suporte; rate limit, honeypot e validação vivem no handler.
   "/api/support",

@@ -22,6 +22,12 @@ export default function PrivacidadePage() {
     >
       <LegalSection title="1. O que o MeuPlantão armazena">
         <p>
+          Se você ativar os avisos no celular, guardamos o endereço de entrega e as chaves
+          públicas ou de autenticação fornecidas pelo navegador. O serviço de notificações do
+          navegador entrega o aviso. O texto na tela bloqueada omite nomes, locais e valores.
+          Você pode desativar os avisos deste aparelho em Configurações.
+        </p>
+        <p>
           Para viabilizar o funcionamento da plataforma e proteger sua conta, utilizamos seu e-mail e
           os identificadores de autenticação gerenciados via infraestrutura segura do Supabase.
         </p>

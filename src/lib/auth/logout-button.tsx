@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { clearDataCache } from "@/lib/cache/data-cache";
 import { logoutAndRedirect } from "./logout";
+import { leavePushDevice } from "@/lib/notifications/leave-push-device";
 
 export function LogoutButton() {
   const router = useRouter();
@@ -15,6 +16,7 @@ export function LogoutButton() {
   async function handleLogout() {
     setError(false);
     setLoading(true);
+    await leavePushDevice();
     const success = await logoutAndRedirect(() => createClient().auth.signOut(), (path) => {
       clearDataCache();
       router.replace(path);
