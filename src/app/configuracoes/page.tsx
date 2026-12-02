@@ -3,6 +3,7 @@ import { HolidayPrefsFields } from "@/components/preferences/holiday-prefs-field
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmailAlertsToggle } from "@/components/notifications/email-alerts-toggle";
+import { PushAlertsToggle } from "@/components/notifications/push-alerts-toggle";
 import { CalendarSyncCard } from "@/components/calendar/calendar-sync-card";
 import { SubscriptionCard } from "@/components/subscription";
 import { RestartToursButton } from "@/components/tour/restart-tours-button";
@@ -31,6 +32,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         <h2 className="text-lg font-bold tracking-tight text-foreground">Notificações</h2>
         <div className="mt-5 border-t border-border/80 pt-5">
           <EmailAlertsToggle />
+        </div>
+        <div className="mt-5 border-t border-border/80 pt-5">
+          <PushAlertsToggle />
         </div>
       </Card>
 

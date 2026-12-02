@@ -11,7 +11,7 @@
   "navigationDividerColor": "#000000",
   "navigationDividerColorDark": "#000000",
   "backgroundColor": "#F7FAF9",
-  "enableNotifications": false,
+  "enableNotifications": true,
   "startUrl": "/?origem=twa",
   "iconUrl": "https://meuplantao.pro/icons/icon-512.png",
   "maskableIconUrl": "https://meuplantao.pro/icons/icon-maskable-512.png",
@@ -20,8 +20,8 @@
     "path": "./upload-key.jks",
     "alias": "upload"
   },
-  "appVersionName": "1.0.0",
-  "appVersionCode": 1,
+  "appVersionName": "1.0.1",
+  "appVersionCode": 2,
   "shortcuts": [],
   "generatorApp": "bubblewrap-core",
   "webManifestUrl": "https://meuplantao.pro/manifest.webmanifest",
@@ -43,5 +43,5 @@
   "fileHandlers": [],
   "launchHandlerClientMode": "",
   "displayOverride": [],
-  "appVersion": "1.0.0"
+  "appVersion": "1.0.1"
 }

@@ -12,6 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 import { cn } from "cn";
 import { NicknameForm } from "@/components/preferences/nickname-form";
 import { ProfilePhotoPicker } from "@/components/preferences/profile-photo";
+import { leavePushDevice } from "@/lib/notifications/leave-push-device";
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -21,7 +22,11 @@ export default function ProfilePage() {
   const isLoading = isSubscriptionLoading || isUnconfirmed;
   const [email, setEmail] = useState("");
   useEffect(() => { void createClient().auth.getUser().then(({ data }) => setEmail(data.user?.email ?? "")); }, []);
-  async function signOut() { await createClient().auth.signOut({ scope: "local" }); router.replace("/login"); }
+  async function signOut() {
+    await leavePushDevice();
+    await createClient().auth.signOut({ scope: "local" });
+    router.replace("/login");
+  }
   return <div className="mx-auto max-w-3xl px-5 py-6"><PageHeader title="Perfil" description="Resumo da sua conta." />
     <Card className="grid gap-5 border-border/60 p-5 shadow-none"><section className="grid gap-4"><h2 className="font-semibold">Seu nome e foto</h2><NicknameForm /><ProfilePhotoPicker /></section><section className="border-t border-border/80 pt-5"><h2 className="font-semibold">Conta</h2>{email ? <p className="mt-2 text-sm text-muted-foreground">{email}</p> : <div aria-label="Carregando e-mail" className="mt-2 h-5 w-48 animate-pulse rounded bg-muted" />}</section>
       <section><h2 className="font-semibold">{isTwa ? "Acesso" : "Plano"}</h2>{isLoading ? <div aria-label="Carregando plano" className="mt-2 h-5 w-40 animate-pulse rounded bg-muted" /> : <p className="mt-2 text-sm text-muted-foreground">{trial?.isActive ? `${isTwa ? "Acesso completo ativo até" : "MeuPlantão Pro válido até"} ${new Date(trial.currentPeriodEnd!).toLocaleDateString("pt-BR", { timeZone: "America/Bahia" })}` : trial?.isTrialing ? `${isTwa ? "Período de avaliação:" : "Teste grátis:"} ${trial.daysRemaining} dias restantes` : isTwa ? "Modo leitura" : "Teste grátis encerrado"}</p>}</section>
