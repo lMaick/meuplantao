@@ -24,6 +24,13 @@ export async function listObligations(options?: { force?: boolean }): Promise<Ob
   );
 }
 export async function getObligation(id: string): Promise<Obligation | null> { const u = await getAuthenticatedUserId(); const { data, error } = await createClient().from("obligations_with_balance").select("*").eq("id", id).eq("user_id", u).maybeSingle(); await throwOnError(error); return data as Obligation | null; }
+export async function getShiftObligation(shiftId: string): Promise<Obligation | null> {
+  const userId = await getAuthenticatedUserId();
+  const { data, error } = await createClient().from("obligations_with_balance")
+    .select("*").eq("user_id", userId).eq("shift_id", shiftId).maybeSingle();
+  await throwOnError(error);
+  return data as Obligation | null;
+}
 export async function createObligation(input: ObligationInput): Promise<Obligation> {
   const u = await getAuthenticatedUserId();
   const { data, error } = await createClient().from("obligations").insert({ ...input, user_id: u }).select("*").single();
