@@ -24,7 +24,17 @@ async function handle(request: NextRequest) {
     }
     const { data, error } = await createAuthenticatedClient(request, cookies).auth.getUser();
     if (error || !data.user) return reply({ error: "Entre novamente." }, 401);
-    if (request.method === "GET") return reply({ publicKey: pushVapidKeys().publicKey, userId: data.user.id });
+    if (request.method === "GET") {
+      // Only a signed-in client receives readiness codes. Never return key material on failure.
+      if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+        return reply({ code: "push_service_unconfigured", error: "Os avisos no celular estão indisponíveis no momento." }, 503);
+      }
+      try {
+        return reply({ publicKey: pushVapidKeys().publicKey, userId: data.user.id });
+      } catch {
+        return reply({ code: "push_signing_unavailable", error: "Os avisos no celular estão indisponíveis no momento." }, 503);
+      }
+    }
 
     const raw = await request.text();
     if (raw.length > 4096) return reply({ error: "Pedido muito grande." }, 413);

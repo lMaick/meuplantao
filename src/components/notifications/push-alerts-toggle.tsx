@@ -386,7 +386,7 @@ export function PushAlertsToggle() {
         </Button>
       ) : null}
 
-      {view.kind === "error" ? (
+      {view.kind === "error" || view.kind === "unsupported-server" ? (
         <Button type="button" variant="outline" onClick={() => void refresh()} disabled={busy} className="w-full sm:w-auto">
           Tentar de novo
         </Button>
