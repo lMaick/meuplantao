@@ -599,7 +599,7 @@ describe("[CH-M3] Suite 4: iOS Auto-Zoom Prevention (text-base md:text-sm)", () 
 
 describe("[CH-M3] Suite 5: Financial Totalizers, Filtering & Domain Invariants", () => {
   // Oracle replicating payments-page.tsx rows calculation and totalizer logic
-  function computePaymentsRowsOracle({ shifts, obligations, places, contacts, period, placeId, filter }) {
+  function computePaymentsRowsOracle({ shifts, obligations, places, contacts, period, placeId, filter, today }) {
     const placeNames = new Map(places.map((p) => [p.id, p.nome]));
     const contactNames = new Map(contacts.map((c) => [c.id, c.nome]));
 
@@ -611,7 +611,7 @@ describe("[CH-M3] Suite 5: Financial Totalizers, Filtering & Domain Invariants",
 
         const expected = Number(obligation.valor_devido);
         const balance = Math.max(0, Number(obligation.saldo ?? 0));
-        const overdue = balance > 0 && domainIsOverdue(obligation.data_prevista);
+        const overdue = balance > 0 && domainIsOverdue(obligation.data_prevista, today);
 
         return [
           {
@@ -710,7 +710,7 @@ describe("[CH-M3] Suite 5: Financial Totalizers, Filtering & Domain Invariants",
       { id: "o3", shift_id: "s3", valor_devido: 1000, saldo: 1000, data_prevista: "2026-12-01" },
     ];
 
-    const baseParams = { shifts, obligations, places, contacts: [], period: "2026-09", placeId: ALL_PLACES };
+    const baseParams = { shifts, obligations, places, contacts: [], period: "2026-09", placeId: ALL_PLACES, today: new Date("2026-09-15T12:00:00-03:00") };
 
     const allRes = computePaymentsRowsOracle({ ...baseParams, filter: "todos" });
     const paidRes = computePaymentsRowsOracle({ ...baseParams, filter: "pagos" });

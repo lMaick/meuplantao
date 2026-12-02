@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useEffect } from "react";
+import { useMemo, useRef, useState, useEffect, type ComponentProps } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -33,7 +33,7 @@ import { BulkCreateSession, MAX_BULK_DATES, type BulkFailure } from "@/lib/shift
 import { applyPendingPlace, isAvailablePlace } from "@/lib/shifts/pending-place";
 import { crossesMidnight, findShiftConflicts } from "@/lib/shifts/conflict";
 import { resolveRealizedDefaults } from "@/lib/shifts/place-defaults";
-import { listObligations, type Obligation } from "@/lib/obligations";
+import { getShiftObligation, listObligations, type Obligation } from "@/lib/obligations";
 import type { Place } from "@/lib/places";
 import { InlinePlaceForm } from "@/components/shifts/inline-place-form";
 import { InlineContactForm } from "@/components/shifts/inline-contact-form";
@@ -912,10 +912,10 @@ export function ShiftCalendar({
 
       {/* Modal Form */}
       {editing !== false && (
-        <Form
+        <ShiftEditor
+          key={editing ? editing.id : "new"}
           shift={editing || undefined}
           existingShifts={shifts}
-          obligation={editing ? obligations.find((item) => item.shift_id === editing.id) : undefined}
           places={places}
           contacts={contacts}
           onPlaceCreated={addPlace}
@@ -984,6 +984,39 @@ function formatMoneyShort(value: number): string {
 
 function TemplateDot({ template }: { template?: ShiftTemplate }) {
   return template ? <span aria-hidden="true" className={cn("mr-1.5 inline-block size-2.5 rounded-full", templateColors[template.cor])} /> : null;
+}
+
+function ShiftEditor(props: Omit<ComponentProps<typeof Form>, "obligation">) {
+  const shiftId = props.shift?.status === "realizado" ? props.shift.id : undefined;
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ obligation: Obligation | null } | "error" | null>(null);
+  useEffect(() => {
+    if (!shiftId) return;
+    let active = true;
+    void getShiftObligation(shiftId).then(
+      obligation => { if (active) setResult({ obligation }); },
+      () => { if (active) setResult("error"); },
+    );
+    return () => { active = false; };
+  }, [shiftId, attempt]);
+
+  if (!shiftId) return <Form {...props} />;
+  if (result && result !== "error") return <Form {...props} obligation={result.obligation ?? undefined} />;
+  return (
+    <div className="fixed inset-x-4 bottom-24 z-50 mx-auto max-w-md rounded-xl border bg-background p-4 shadow-lg">
+      <p role={result === "error" ? "alert" : "status"}>
+        {result === "error" ? "Não foi possível carregar os dados de recebimento." : "Carregando dados de recebimento…"}
+      </p>
+      <div className="mt-2 flex gap-2">
+        {result === "error" && (
+          <Button type="button" onClick={() => { setResult(null); setAttempt(n => n + 1); }}>
+            Tentar novamente
+          </Button>
+        )}
+        <Button type="button" variant="outline" onClick={props.close}>Fechar</Button>
+      </div>
+    </div>
+  );
 }
 
 function Form({

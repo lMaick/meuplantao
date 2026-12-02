@@ -21,7 +21,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { CardSkeleton } from "@/components/ui/skeletons";
 import { Badge, FinancialStatusBadge, Card } from "@/components/ui/primitives";
 import { getShift, saveShiftWithObligation, type Shift } from "@/lib/shifts";
-import { financialAmounts, isOverdue, listObligations, type Obligation } from "@/lib/obligations";
+import { financialAmounts, getShiftObligation, isOverdue, type Obligation } from "@/lib/obligations";
 import { listPayments, removePayment, type Payment } from "@/lib/payments";
 import { listPlaces, type Place } from "@/lib/places";
 import { resolveRealizedDefaults } from "@/lib/shifts/place-defaults";
@@ -88,14 +88,13 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
         setState("missing");
         return;
       }
-      const [os, ps, places, contacts, handoff] = await Promise.all([
-        listObligations(),
+      const [o, ps, places, contacts, handoff] = await Promise.all([
+        getShiftObligation(shift.id),
         listPayments(),
         listPlaces(),
         listContacts(),
         getShiftHandoff(shift.id),
       ]);
-      const o = os.find((x) => x.shift_id === shift.id) ?? null;
       setDetail({
         shift,
         obligation: o,

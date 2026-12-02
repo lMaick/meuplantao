@@ -106,6 +106,15 @@ test("Supabase real: MAI-65 financeiro, RLS e concorrencia", async () => {
   await ok(await saveShift(a, rpcInput), "retry RPC financeiro inicial"); await ok(await saveShift(a, rpcInput), "retry RPC financeiro idempotente"); assert.equal((await request(a, `obligations?shift_id=eq.${editableShift.id}&select=id`)).body.length, 1);
   assert.equal(Number((await (await request(a, `shifts?id=eq.${editableShift.id}&select=valor_previsto`)).body)[0].valor_previsto), 120);
   assert.equal(Number((await obligationFor(a, editableShift.id)).valor_devido), 120);
+  const editorQuery = `obligations_with_balance?user_id=eq.${aId}&shift_id=eq.${editableShift.id}&select=id,data_prevista,responsavel_contact_id,saldo`;
+  const [beforeEdit] = await ok(await request(a, editorQuery), "carregar recebimento do plantão para edição");
+  assert.equal(beforeEdit.data_prevista, "2030-09-10");
+  assert.equal(beforeEdit.responsavel_contact_id, contact.id);
+  await ok(await saveShift(a, {
+    ...rpcInput, p_hora_fim: "09:30", p_data_prevista: beforeEdit.data_prevista,
+    p_responsavel_contact_id: beforeEdit.responsavel_contact_id,
+  }), "editar apenas horário de um plantão realizado");
+  assert.deepEqual(await ok(await request(a, editorQuery), "reabrir recebimento"), [beforeEdit]);
   const otherShift = await createShift(a, { hora_inicio: "10:00", hora_fim: "11:00" }); await realize(a, otherShift.id);
   await rejected(patch(a, "obligations", editable.id, { shift_id: otherShift.id }), "troca direta de shift_id"); assert.equal((await obligationFor(a, editableShift.id)).shift_id, editableShift.id);
   await rejected(remove(a, "obligations", editable.id), "DELETE direto enquanto realizado"); assert.equal((await obligationFor(a, editableShift.id)).id, editable.id);
