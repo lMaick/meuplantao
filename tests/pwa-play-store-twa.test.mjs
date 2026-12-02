@@ -359,7 +359,7 @@ describe("PWA Base + Modo TWA Play Store (Fase 1)", () => {
       const globalsCss = read("src/app/globals.css");
 
       assert.match(header, /!isTwa && \(\s*<Link[\s\S]*?href="#preco"/);
-      assert.match(footer, /!isTwa && \(\s*<Link href="#preco"/);
+      assert.match(footer, /!isTwa && \(\s*<Link\s+href="#preco"/);
       assert.match(faq, /isTwa \? faqs\.filter\(\(item\) => !item\.hideInTwa\) : faqs/);
       assert.match(globalsCss, /html\[data-twa="true"\] \[data-twa-hide="true"\]/);
     });

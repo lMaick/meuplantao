@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Activity, ArrowRight, Menu, X } from "lucide-react";
+import { revisitPlansSection } from "@/components/landing/plans-navigation";
 import { useIsTwa } from "@/lib/twa/use-is-twa";
 
 interface LandingHeaderProps {
@@ -51,9 +52,10 @@ export function LandingHeader({ isLoggedIn }: LandingHeaderProps) {
             <Link
               href="#preco"
               data-twa-hide="true"
-              className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              onNavigate={revisitPlansSection}
+              className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm font-medium text-muted-foreground hover:text-foreground motion-safe:transition-colors"
             >
-              Preço
+              Planos
             </Link>
           )}
           <Link
@@ -97,8 +99,9 @@ export function LandingHeader({ isLoggedIn }: LandingHeaderProps) {
         <button
           type="button"
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted md:hidden"
+          className="flex size-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted md:hidden"
           aria-label={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
+          aria-expanded={mobileMenuOpen}
         >
           {mobileMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>
@@ -140,10 +143,13 @@ export function LandingHeader({ isLoggedIn }: LandingHeaderProps) {
               <Link
                 href="#preco"
                 data-twa-hide="true"
-                onClick={() => setMobileMenuOpen(false)}
-                className="rounded-lg px-3 py-2.5 text-base font-medium text-muted-foreground hover:bg-muted"
+                onNavigate={(event) => {
+                  setMobileMenuOpen(false);
+                  revisitPlansSection(event);
+                }}
+                className="flex min-h-11 items-center rounded-lg px-3 py-2.5 text-base font-medium text-muted-foreground hover:bg-muted"
               >
-                Preço
+                Planos
               </Link>
             )}
 
