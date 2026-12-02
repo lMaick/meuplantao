@@ -51,9 +51,9 @@ export function LandingHeader({ isLoggedIn }: LandingHeaderProps) {
             <Link
               href="#preco"
               data-twa-hide="true"
-              className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground hover:text-foreground motion-safe:transition-colors"
             >
-              Preço
+              Planos
             </Link>
           )}
           <Link
@@ -141,9 +141,9 @@ export function LandingHeader({ isLoggedIn }: LandingHeaderProps) {
                 href="#preco"
                 data-twa-hide="true"
                 onClick={() => setMobileMenuOpen(false)}
-                className="rounded-lg px-3 py-2.5 text-base font-medium text-muted-foreground hover:bg-muted"
+                className="flex min-h-11 items-center rounded-lg px-3 py-2.5 text-base font-medium text-muted-foreground hover:bg-muted"
               >
-                Preço
+                Planos
               </Link>
             )}
 

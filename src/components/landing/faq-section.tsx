@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { getLandingMonthlyPriceLabel } from "@/lib/subscription/landing-price";
+import { TRIAL_DURATION_DAYS } from "@/lib/subscription/trial";
+import { useIsTwa } from "@/lib/twa/use-is-twa";
 
 const landingMonthlyPrice = getLandingMonthlyPriceLabel();
-import { useIsTwa } from "@/lib/twa/use-is-twa";
 
 interface FaqItem {
   question: string;
@@ -17,7 +18,7 @@ const faqs: FaqItem[] = [
   {
     question: "Posso conhecer o MeuPlantão antes de assinar?",
     answer:
-      `Sim! Você pode criar sua conta gratuitamente e conhecer o app antes de assinar. O plano completo custa ${landingMonthlyPrice} por mês, sem precisar cadastrar cartão no primeiro acesso.`,
+      `Você pode experimentar o MeuPlantão por ${TRIAL_DURATION_DAYS} dias sem cartão. Depois, seus registros ficam disponíveis para consulta. Para novos cadastros, o Pro mensal custa ${landingMonthlyPrice} por 30 dias.`,
     hideInTwa: true,
   },
   {

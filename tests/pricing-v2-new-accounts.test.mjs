@@ -168,7 +168,16 @@ test("pagamento sem cotação com valor fora de qualquer catálogo é amount_mis
   assert.equal(known.reason, "unlinked_payment_requires_review");
 });
 
-test("landing mostra sempre o preço mensal do catálogo v2, sem depender de data", async () => {
-  const { getLandingMonthlyPriceLabel } = await import("../src/lib/subscription/landing-price.ts");
+test("landing usa os valores totais e os dias do catálogo para novos cadastros", async () => {
+  const { getLandingMonthlyPriceLabel, getLandingPlans } = await import("../src/lib/subscription/landing-price.ts");
+  assert.deepEqual(
+    getLandingPlans().map(({ months, validityDays, priceCents }) => ({ months, validityDays, priceCents })),
+    [
+      { months: 1, validityDays: 30, priceCents: 1990 },
+      { months: 3, validityDays: 90, priceCents: 5970 },
+      { months: 6, validityDays: 180, priceCents: 10790 },
+      { months: 12, validityDays: 365, priceCents: 17990 },
+    ],
+  );
   assert.equal(getLandingMonthlyPriceLabel(), "R$ 19,90");
 });

@@ -390,7 +390,7 @@ export function SubscriptionCard({ className, payment, paymentId }: Subscription
               <p className="mt-0.5 text-xs opacity-90">
                 {trial.isExpired
                   ? "Para continuar cadastrando novos plantões e acompanhando repasses sem interrupções, ative seu plano Pro."
-                  : "Aproveite todos os recursos premium sem restrições durante o seu período de avaliação."}
+                  : "Durante a avaliação, você pode cadastrar plantões e acompanhar seus repasses. A importação de escalas com IA está disponível no Pro."}
               </p>
             </div>
           </div>

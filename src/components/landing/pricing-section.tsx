@@ -2,67 +2,105 @@
 
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
-import { getLandingMonthlyPriceLabel } from "@/lib/subscription/landing-price";
+import { getLandingPlans } from "@/lib/subscription/landing-price";
+import { TRIAL_DURATION_DAYS } from "@/lib/subscription/trial";
 import { useIsTwa } from "@/lib/twa/use-is-twa";
 
-const benefits = [
-  "Controle de plantões e repasses",
-  "Acompanhamento de pagamentos parciais",
-  "Alertas de recebimentos atrasados",
+const trialBenefits = [
+  "Agenda, turnos e trocas com colegas",
+  "Controle de repasses e pagamentos parciais",
+  "Importação de escalas em Excel e CSV",
+  "Lembretes de plantão e de repasse no celular",
 ];
+
+const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 export function PricingSection() {
   const isTwa = useIsTwa();
 
   if (isTwa) return null;
 
-  const landingMonthlyPrice = getLandingMonthlyPriceLabel();
-
   return (
     <section
       id="preco"
+      aria-labelledby="titulo-planos"
       data-twa-hide="true"
-      className="border-b border-border/80 bg-slate-950 py-16 text-white md:py-24"
+      className="scroll-mt-16 bg-slate-950 py-16 text-white md:py-24"
     >
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-        <div className="grid items-center gap-10 md:grid-cols-[1fr_auto] md:gap-16">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-emerald-300">Plano completo</p>
-            <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
-              Mais clareza para cada plantão.
-            </h2>
-            <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
-              Tenha seus valores previstos, recebimentos e atrasos organizados em um só lugar.
-            </p>
-            <ul className="mt-6 grid gap-3 text-sm text-slate-200 sm:grid-cols-3 md:grid-cols-1">
-              {benefits.map((benefit) => (
-                <li key={benefit} className="flex items-center gap-2">
-                  <Check className="size-4 shrink-0 text-emerald-300" aria-hidden="true" />
+        <h2 id="titulo-planos" className="mb-8 text-3xl font-extrabold tracking-tight sm:mb-10 sm:text-4xl">
+          Planos do MeuPlantão
+        </h2>
+        <div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-6">
+          <article className="flex min-w-0 flex-col gap-6 rounded-2xl border border-emerald-400/30 bg-emerald-950 p-5 sm:p-7">
+            <div>
+              <h3 className="text-lg font-semibold text-emerald-100">Teste grátis</h3>
+              <p className="mt-2 text-4xl font-extrabold tracking-tight tabular-nums">{TRIAL_DURATION_DAYS} dias</p>
+              <p className="mt-2 text-sm text-emerald-100">Crie sua conta sem cartão.</p>
+            </div>
+
+            <ul className="grid gap-3 text-sm leading-relaxed text-slate-100">
+              {trialBenefits.map((benefit) => (
+                <li key={benefit} className="flex items-start gap-2.5">
+                  <Check className="mt-0.5 size-4 shrink-0 text-emerald-300" aria-hidden="true" />
                   <span>{benefit}</span>
                 </li>
               ))}
             </ul>
-          </div>
 
-          <div className="rounded-2xl border border-emerald-400/40 bg-white p-6 text-slate-900 shadow-xl sm:p-8 md:min-w-80">
-            <p className="text-sm font-semibold text-slate-600">Plano mensal (compra avulsa pré-paga)</p>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-5xl font-extrabold tracking-tight">{landingMonthlyPrice}</span>
-              <span className="text-sm text-slate-500">/mês</span>
+            <div className="mt-auto space-y-4">
+              <p className="border-t border-emerald-400/25 pt-4 text-sm leading-relaxed text-emerald-100">
+                Após o teste, seus registros continuam disponíveis para consulta.
+              </p>
+              <Link
+                href="/cadastro"
+                className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-2 text-center text-sm font-bold text-emerald-950 hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300 motion-safe:transition-colors motion-safe:duration-200"
+              >
+                Começar teste grátis
+                <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+              </Link>
             </div>
-            <p className="mt-2 text-sm font-semibold text-emerald-700">30 dias grátis para testar, sem cartão.</p>
-            <p className="mt-1 text-xs text-slate-600">Pagamento do plano aceito via Pix.</p>
-            <p className="mt-1 text-xs text-slate-500">
-              Compra avulsa pré-paga por período fixo. Sem renovação automática. Sem cobranças recorrentes.
+          </article>
+
+          <article className="flex min-w-0 flex-col gap-5 rounded-2xl bg-white p-5 text-slate-900 sm:p-7">
+            <div>
+              <h3 className="text-2xl font-extrabold tracking-tight">MeuPlantão Pro</h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-700">
+                Continue cadastrando plantões e repasses. Importe escalas com IA a partir de PDFs, fotos e textos do WhatsApp.
+              </p>
+            </div>
+
+            <div>
+              <p id="precos-novas-contas" className="text-sm font-semibold text-slate-700">
+                Preço total por período para novas contas
+              </p>
+              <dl aria-labelledby="precos-novas-contas" className="mt-2 divide-y divide-slate-200 rounded-xl border border-slate-200">
+                {getLandingPlans().map((plan) => (
+                  <div key={plan.months} className="flex min-h-12 items-baseline justify-between gap-x-3 px-3 py-3 sm:px-4">
+                    <dt className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold">
+                      {plan.label}
+                      <span className="text-xs font-normal text-slate-600">{plan.validityDays} dias</span>
+                    </dt>
+                    <dd className="shrink-0 whitespace-nowrap text-sm font-bold tabular-nums sm:text-base">
+                      {currency.format(plan.price)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+
+            <p className="text-sm leading-relaxed text-slate-600">
+              Compra avulsa pré-paga por período fixo. Pague por Pix ou cartão via Mercado Pago. Sem renovação automática e sem cobranças recorrentes.
             </p>
             <Link
-              href="/cadastro"
-              className="mt-6 flex h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 text-base font-bold text-white shadow-md transition-all hover:bg-emerald-500 hover:shadow-lg active:scale-98"
+              href="/assinatura"
+              prefetch={false}
+              className="mt-auto flex min-h-12 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-center text-sm font-bold text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slate-900 motion-safe:transition-colors motion-safe:duration-200"
             >
-              Testar grátis por 30 dias
-              <ArrowRight className="size-5" />
+              Ver preços da minha conta
+              <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
             </Link>
-          </div>
+          </article>
         </div>
       </div>
     </section>

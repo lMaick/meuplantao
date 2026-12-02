@@ -61,8 +61,8 @@ export function LandingFooter() {
               Calculadora
             </Link>
             {!isTwa && (
-              <Link href="#preco" data-twa-hide="true" className="hover:text-white transition-colors">
-                Preço
+              <Link href="#preco" data-twa-hide="true" className="inline-flex min-h-11 items-center hover:text-white motion-safe:transition-colors">
+                Planos
               </Link>
             )}
             <Link href="/privacidade" className="hover:text-white transition-colors">
