@@ -23,6 +23,7 @@ export function PricingSection() {
   return (
     <section
       id="preco"
+      tabIndex={-1}
       aria-labelledby="titulo-planos"
       data-twa-hide="true"
       className="scroll-mt-16 bg-slate-950 py-16 text-white md:py-24"

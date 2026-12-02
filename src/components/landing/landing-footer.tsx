@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Activity, ArrowRight } from "lucide-react";
+import { revisitPlansSection } from "@/components/landing/plans-navigation";
 import { useIsTwa } from "@/lib/twa/use-is-twa";
 
 export function LandingFooter() {
@@ -61,7 +62,12 @@ export function LandingFooter() {
               Calculadora
             </Link>
             {!isTwa && (
-              <Link href="#preco" data-twa-hide="true" className="inline-flex min-h-11 items-center hover:text-white motion-safe:transition-colors">
+              <Link
+                href="#preco"
+                data-twa-hide="true"
+                onNavigate={revisitPlansSection}
+                className="inline-flex min-h-11 min-w-11 items-center justify-center hover:text-white motion-safe:transition-colors"
+              >
                 Planos
               </Link>
             )}
