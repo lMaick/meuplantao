@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, ShieldCheck, Smartphone, TrendingUp } from "lucide-react";
+import { InstallAppButton } from "@/components/pwa/install-app-button";
 
 export function HeroSection() {
   return (
@@ -52,6 +53,7 @@ export function HeroSection() {
             Ver Demonstração Interativa
           </Link>
         </div>
+        <InstallAppButton />
 
         {/* Trust Badges */}
         <div className="mt-12 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-xs font-medium text-muted-foreground">
