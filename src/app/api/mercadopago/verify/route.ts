@@ -378,6 +378,7 @@ export async function GET(request: NextRequest) {
         months: valResult.months,
         validityDays: valResult.validityDays,
         amount: valResult.amount,
+        payerAccountId: payment.payer?.id,
         status: payment.status ?? "approved",
         checkoutId: valResult.checkoutId,
       });

@@ -220,3 +220,5 @@ jobs:
             SUPABASE_SERVICE_ROLE_KEY="${SERVICE_ROLE_KEY}" \
             DATABASE_URL="${DB_URL}" \
             npm run test:subscription-reversal-real
+
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f tests/referral-program-real.sql

@@ -9,6 +9,7 @@ import {
   CircleDollarSign,
   Clock3,
   Contact,
+  Gift,
   House,
   LogOut,
   MapPin,
@@ -151,21 +152,24 @@ function HeaderMark() {
   );
 }
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, referralsEnabled = false }: { children: ReactNode; referralsEnabled?: boolean }) {
   return (
     <SubscriptionProvider>
       <Suspense fallback={<>{children}</>}>
-        <AppShellInner>{children}</AppShellInner>
+        <AppShellInner referralsEnabled={referralsEnabled}>{children}</AppShellInner>
       </Suspense>
     </SubscriptionProvider>
   );
 }
 
-function AppShellInner({ children }: { children: ReactNode }) {
+function AppShellInner({ children, referralsEnabled }: { children: ReactNode; referralsEnabled: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
   const isTwa = useIsTwa();
+  const managementLinks = referralsEnabled && !isTwa
+    ? [...secondary, { href: "/indicacoes", label: "Indicar colega", icon: Gift }]
+    : secondary;
   const { trial } = useSubscription();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [paywallOpen, setPaywallOpen] = useState(false);
@@ -282,9 +286,10 @@ function AppShellInner({ children }: { children: ReactNode }) {
           <p className="mb-1 mt-5 shrink-0 px-3.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Gerenciamento
           </p>
-          {secondary.map(({ href, label, icon: Icon }) => (
+          {managementLinks.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
+              data-twa-hide={href === "/indicacoes" ? "true" : undefined}
               href={href}
               aria-current={active(href) ? "page" : undefined}
               className={cn(
@@ -371,9 +376,10 @@ function AppShellInner({ children }: { children: ReactNode }) {
               <p className="px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Cadastros & Ajustes
               </p>
-              {secondary.map(({ href, label, icon: Icon }) => (
+              {managementLinks.map(({ href, label, icon: Icon }) => (
                 <Link
                   key={href}
+                  data-twa-hide={href === "/indicacoes" ? "true" : undefined}
                   href={href}
                   onClick={() => setDrawerOpen(false)}
                   aria-current={active(href) ? "page" : undefined}

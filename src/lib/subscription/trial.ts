@@ -133,6 +133,10 @@ export function calculateTrial(
     if (!Number.isNaN(endTime)) {
       const endIso = new Date(endTime).toISOString();
       if (endTime > now.getTime()) {
+        if (subscriptionStatus === "trialing" && createdAt) {
+          const trial = buildFromDates(createdAt, now, null);
+          if (trial.isTrialing) return trial;
+        }
         const daysRemaining = Math.max(1, Math.ceil((endTime - now.getTime()) / MS_PER_DAY));
         return {
           status: "active",

@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { getSiteUrl } from "../lib/seo/site-url";
 import { AppShell } from "@/components/ui/app-shell";
+import { isReferralProgramEnabled } from "@/lib/referrals/config";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
 import { buildTwaBootstrapScript } from "@/lib/twa";
@@ -73,7 +74,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="min-h-full flex flex-col">
         <ServiceWorkerRegister />
         <ThemeProvider>
-          <AppShell>{children}</AppShell>
+          <AppShell referralsEnabled={isReferralProgramEnabled()}>{children}</AppShell>
         </ThemeProvider>
       </body>
     </html>
