@@ -1,8 +1,10 @@
 import {
   CalendarCheck,
   ClockAlert,
+  Coins,
   Lock,
   MapPin,
+  MessageCircle,
   Smartphone,
   SplitSquareVertical,
 } from "lucide-react";
@@ -10,21 +12,28 @@ import {
 const features = [
   {
     icon: SplitSquareVertical,
-    title: "Status Derivado Real",
-    description:
-      "Evite status manual sujeito a esquecimento. O saldo é calculado a partir dos dados: valor do plantão menos a soma dos pagamentos parciais recebidos.",
+    title: "Saldo sempre certo",
+    description: "O app calcula sozinho: valor do plantão menos o que já caiu.",
   },
   {
     icon: ClockAlert,
-    title: "Alertas de Atraso",
-    description:
-      "A data prevista de repasse chegou e o dinheiro não caiu? O MeuPlantão destaca os repasses em atraso para você cobrar sem deixar semanas passarem.",
+    title: "Atraso em vermelho no mesmo dia",
+    description: "Passou a data e não caiu? Você vê na hora.",
+  },
+  {
+    icon: MessageCircle,
+    title: "Cobrança pronta para o WhatsApp",
+    description: "No repasse atrasado, com o telefone do responsável cadastrado, um toque abre o WhatsApp com a mensagem pronta para enviar.",
+  },
+  {
+    icon: Coins,
+    title: "Pagaram metade?",
+    description: "O resto continua em aberto até cair o último real.",
   },
   {
     icon: MapPin,
-    title: "Múltiplos Hospitais e UPAs",
-    description:
-      "Gerencie escalas em diferentes instituições de saúde. Associe cada local ao coordenador de escala e ao responsável pelo financeiro.",
+    title: "Todos os seus hospitais e UPAs num lugar só",
+    description: "Cada um com o contato da escala e do financeiro.",
   },
   {
     icon: CalendarCheck,
@@ -34,9 +43,8 @@ const features = [
   },
   {
     icon: Smartphone,
-    title: "Ergonomia Mobile-First",
-    description:
-      "Criado pensando em quem usa o celular entre atendimentos com apenas uma mão. Áreas de toque confortáveis e contraste legível sob luz hospitalar.",
+    title: "Feito para usar com uma mão",
+    description: "Entre um atendimento e outro.",
   },
   {
     icon: Lock,

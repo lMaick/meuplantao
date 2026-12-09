@@ -131,7 +131,7 @@ export function RoiCalculator() {
                   href="/cadastro"
                   className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 text-sm font-bold text-white shadow-md transition-all hover:bg-emerald-500 active:scale-98"
                 >
-                  Proteger Meus Repasses Agora
+                  Começar meu teste grátis
                   <ArrowRight className="size-4" />
                 </Link>
               </div>

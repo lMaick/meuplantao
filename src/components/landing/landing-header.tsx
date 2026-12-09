@@ -169,7 +169,7 @@ export function LandingHeader({ isLoggedIn }: LandingHeaderProps) {
                     onClick={() => setMobileMenuOpen(false)}
                     className="flex h-11 items-center justify-center rounded-xl bg-emerald-600 text-sm font-semibold text-white shadow-xs"
                   >
-                    Começar Gratuitamente
+                    Começar meu teste grátis
                   </Link>
                   <Link
                     href="/login"

@@ -56,6 +56,14 @@ const nextConfig: NextConfig = {
           ...getCspHeaders(),
         ],
       },
+      {
+        source: "/medicao-cadastro.html",
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          ...getCspHeaders(process.env, true),
+        ],
+      },
       ...privateNoIndexPaths.map((path) => ({
         source: path,
         headers: [
