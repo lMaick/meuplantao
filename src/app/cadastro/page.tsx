@@ -5,8 +5,8 @@ import { AuthForm } from "@/lib/auth/auth-forms";
 import { getCanonicalOrigin } from "@/lib/config/site-url";
 
 export const metadata: Metadata = {
-  title: "Criar Conta | MeuPlantão",
-  description: "Organize seus plantões em um só lugar.",
+  title: "Comece seus 30 dias grátis",
+  description: "Sem cartão. Só e-mail e senha, ou sua conta Google.",
   robots: {
     index: false,
     follow: false,
@@ -21,8 +21,8 @@ export default async function CadastroPage({ searchParams }: { searchParams: Pro
       <section className="w-full max-w-md space-y-6 rounded-xl border bg-background p-6 shadow-sm sm:p-8">
         <div className="space-y-2 text-center">
           <p className="text-sm font-semibold text-primary">MeuPlantão</p>
-          <h1 className="text-2xl font-semibold tracking-tight">Crie sua conta</h1>
-          <p className="text-sm text-muted-foreground">Organize seus plantões em um só lugar.</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Comece seus 30 dias grátis</h1>
+          <p className="text-sm text-muted-foreground">Sem cartão. Só e-mail e senha, ou sua conta Google.</p>
         </div>
         <AuthForm mode="signup" next={next} authOrigin={authOrigin} />
         <p className="text-center text-xs text-muted-foreground leading-relaxed">

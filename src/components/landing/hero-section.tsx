@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, ShieldCheck, Smartphone, TrendingUp } from "lucide-react";
+import { ArrowRight, ShieldCheck, TrendingUp } from "lucide-react";
 import { InstallAppButton } from "@/components/pwa/install-app-button";
 
 export function HeroSection() {
@@ -24,28 +24,28 @@ export function HeroSection() {
 
         {/* Main Title */}
         <h1 className="text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl md:text-6xl lg:leading-[1.1]">
-          Controle financeiro inteligente para quem{" "}
-          <span className="text-emerald-600">
-            vive de plantão
-          </span>
-          .
+          Você sabe quanto tem para receber dos seus <span className="text-emerald-700 dark:text-emerald-400">plantões</span>?
         </h1>
 
         {/* Lead description */}
         <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground sm:text-xl leading-relaxed">
-          Você sabe com certeza quanto tem para receber este mês? Se precisou pensar, o MeuPlantão é para você.
-          Controle plantões em múltiplos hospitais, identifique repasses atrasados e acompanhe cada valor até o recebimento.
+          Registre cada plantão em segundos. O MeuPlantão avisa quando o repasse atrasa, mostra o que falta quando pagam só uma parte e deixa a mensagem de cobrança pronta para o WhatsApp.
         </p>
 
         {/* Actions */}
-        <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-4">
-          <Link
-            href="/cadastro"
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-7 text-base font-bold text-white shadow-md transition-all hover:bg-emerald-500 hover:shadow-lg sm:w-auto active:scale-98"
-          >
-            Começar Gratuitamente
-            <ArrowRight className="size-5" />
-          </Link>
+        <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row sm:items-start">
+          <div className="w-full space-y-2 sm:w-auto">
+            <Link
+              href="/cadastro"
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-2.5 text-base font-bold text-white shadow-md hover:bg-emerald-800 motion-safe:transition-colors sm:px-7"
+            >
+              Começar meu teste grátis
+              <ArrowRight className="size-5 shrink-0" aria-hidden="true" />
+            </Link>
+            <p className="text-xs leading-relaxed text-muted-foreground" data-twa-hide="true">
+              30 dias grátis · Sem cartão · Funciona no navegador do celular
+            </p>
+          </div>
           <Link
             href="#demonstracao"
             className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background px-7 text-base font-semibold text-muted-foreground shadow-xs transition-all hover:bg-muted hover:text-foreground sm:w-auto"
@@ -57,14 +57,6 @@ export function HeroSection() {
 
         {/* Trust Badges */}
         <div className="mt-12 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-xs font-medium text-muted-foreground">
-          <div data-twa-hide="true" className="flex items-center gap-1.5">
-            <CheckCircle2 className="size-4 text-emerald-600" />
-            <span>Sem cartão no cadastro</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Smartphone className="size-4 text-emerald-600" />
-            <span>Otimizado para celular</span>
-          </div>
           <div className="flex items-center gap-1.5">
             <ShieldCheck className="size-4 text-emerald-600" />
             <span>Seus dados isolados e seguros</span>

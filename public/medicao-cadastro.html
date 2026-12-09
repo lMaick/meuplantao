@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Medição do MeuPlantão</title>
+</head>
+<body>
+<script>
+(() => {
+  if (window.parent === window) return;
+
+  const eventNames = ["page_view", "clique_teste_gratis", "cadastro_concluido"];
+  const campaignFields = {
+    utm_source: "campaign_source",
+    utm_medium: "campaign_medium",
+    utm_campaign: "campaign_name",
+    utm_content: "campaign_content",
+    utm_term: "campaign_term",
+  };
+  let configuredId;
+
+  function gtag() {
+    window.dataLayer.push(arguments);
+  }
+
+  window.addEventListener("message", (message) => {
+    if (message.source !== window.parent || message.origin !== window.location.origin) return;
+    if (!document.cookie.split(";").some((part) => part.trim() === "mp_analytics_consent=granted")) return;
+    const { type, measurementId, name, page, campaign, method } = message.data ?? {};
+    if (type !== "mp-marketing-event" || typeof measurementId !== "string" || !/^G-[A-Z0-9]{4,20}$/.test(measurementId)) return;
+    if (!eventNames.includes(name) || (page !== "/" && page !== "/cadastro")) return;
+    if (name === "cadastro_concluido" && method !== "email" && method !== "google") return;
+    if (configuredId && configuredId !== measurementId) return;
+
+    const params = {
+      send_to: measurementId,
+      page_location: new URL(page, window.location.origin).href,
+      page_referrer: "",
+      page_title: page === "/" ? "MeuPlantão" : "Cadastro | MeuPlantão",
+    };
+    const firstCampaign = {};
+    for (const [key, field] of Object.entries(campaignFields)) {
+      const value = campaign?.[key];
+      if (typeof value === "string" && /^[0-9a-z_-]{1,64}$/i.test(value) && !/\d{8}/.test(value)) {
+        params[key] = value;
+        firstCampaign[field] = value;
+      }
+    }
+
+    if (!configuredId) {
+      configuredId = measurementId;
+      window.dataLayer = [];
+      gtag("consent", "default", {
+        analytics_storage: "denied",
+        ad_storage: "denied",
+        ad_user_data: "denied",
+        ad_personalization: "denied",
+      });
+      gtag("consent", "update", { analytics_storage: "granted" });
+      gtag("js", new Date());
+      gtag("config", measurementId, {
+        ...params,
+        ...firstCampaign,
+        send_page_view: false,
+        cookie_domain: "none",
+        cookie_expires: 30 * 86400,
+        allow_google_signals: false,
+        allow_ad_personalization_signals: false,
+      });
+
+      const script = document.createElement("script");
+      script.async = true;
+      script.referrerPolicy = "no-referrer";
+      script.src = "https://www.googletagmanager.com/gtag/js?id=" + measurementId;
+      document.head.appendChild(script);
+    }
+
+    if (name === "cadastro_concluido") params.method = method;
+    gtag("event", name, params);
+  });
+})();
+</script>
+</body>
+</html>

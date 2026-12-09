@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { getClientOrigin, oauthProviderConfig } from "@/lib/auth/redirect";
+import { analyticsAllowed, beginGoogleSignupMeasurement, reportAnalyticsEvent } from "@/lib/analytics/browser";
+import { isNewSignup } from "@/lib/analytics/registration";
 import {
   MIN_PASSWORD_LENGTH,
   NETWORK_ERROR_MESSAGE,
@@ -32,11 +34,17 @@ export function AuthForm({ mode, next = "/dashboard", authOrigin }: { mode: Mode
 
     try {
       const supabase = createClient();
+      const signupStartedAt = mode === "signup" && analyticsAllowed() ? Date.now() : null;
       const result = await processAuthSubmit({
         mode,
         email,
         password,
         client: supabase.auth,
+        onSignup: (user) => {
+          if (signupStartedAt !== null && isNewSignup(user, "email", signupStartedAt)) {
+            reportAnalyticsEvent({ name: "cadastro_concluido", page: "/cadastro", method: "email" });
+          }
+        },
       });
 
       if (result.status === "validation_error" || result.status === "auth_error") {
@@ -62,9 +70,16 @@ export function AuthForm({ mode, next = "/dashboard", authOrigin }: { mode: Mode
     setError(null); setMessage(null); setOauthLoading(provider);
     try {
       const origin = getClientOrigin(authOrigin);
+      beginGoogleSignupMeasurement(mode === "signup");
       const { error: oauthError } = await createClient().auth.signInWithOAuth(oauthProviderConfig(provider, origin, next));
-      if (oauthError) setError("Não foi possível iniciar o acesso. Tente novamente.");
-    } catch { setError("Não foi possível iniciar o acesso com Google. Tente novamente."); }
+      if (oauthError) {
+        beginGoogleSignupMeasurement(false);
+        setError("Não foi possível iniciar o acesso. Tente novamente.");
+      }
+    } catch {
+      beginGoogleSignupMeasurement(false);
+      setError("Não foi possível iniciar o acesso com Google. Tente novamente.");
+    }
     finally { setOauthLoading(null); }
   }
 
@@ -99,7 +114,7 @@ export function AuthForm({ mode, next = "/dashboard", authOrigin }: { mode: Mode
       {message && <p role="status" className="text-sm text-emerald-600">{message}</p>}
       {message && <Link href={`/login?next=${encodeURIComponent(next)}`} className="block py-2 text-sm font-medium underline">Já confirmei meu e-mail: entrar</Link>}
       <Button type="submit" className="h-11 w-full" disabled={loading}>
-        {loading ? "Aguarde..." : mode === "login" ? "Entrar" : "Criar conta"}
+        {loading ? "Aguarde..." : mode === "login" ? "Entrar" : "Criar minha conta grátis"}
       </Button>
     </form>
     </div>

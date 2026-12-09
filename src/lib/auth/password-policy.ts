@@ -11,6 +11,8 @@
  *    e no signup (resposta neutra para user_already_exists).
  */
 
+import type { SignupIdentity } from "../analytics/registration";
+
 export const MIN_PASSWORD_LENGTH = 8;
 export const PASSWORD_MIN_LENGTH_MESSAGE = "A senha deve ter pelo menos 8 caracteres.";
 export const PASSWORDS_DONT_MATCH_MESSAGE = "As senhas digitadas não coincidem. Verifique e tente novamente.";
@@ -158,15 +160,14 @@ export function mapPasswordUpdateError(error: unknown): string {
   return PASSWORD_UPDATE_GENERIC_ERROR_MESSAGE;
 }
 
+type AuthResponse = {
+  data: { session?: unknown; user?: SignupIdentity | null } | null;
+  error: unknown;
+};
+
 export interface MinimalSupabaseAuthClient {
-  signInWithPassword: (credentials: { email: string; password: string }) => Promise<{
-    data: { session?: unknown } | null;
-    error: unknown;
-  }>;
-  signUp: (credentials: { email: string; password: string }) => Promise<{
-    data: { session?: unknown } | null;
-    error: unknown;
-  }>;
+  signInWithPassword: (credentials: { email: string; password: string }) => Promise<AuthResponse>;
+  signUp: (credentials: { email: string; password: string }) => Promise<AuthResponse>;
 }
 
 export interface AuthSubmitParams {
@@ -174,6 +175,7 @@ export interface AuthSubmitParams {
   email: string;
   password: string;
   client: MinimalSupabaseAuthClient;
+  onSignup?: (user: SignupIdentity) => void;
 }
 
 export type AuthSubmitResult =
@@ -224,6 +226,8 @@ export async function processAuthSubmit(params: AuthSubmitParams): Promise<AuthS
       error: mapped.text,
     };
   }
+
+  if (mode === "signup" && result.data?.user) params.onSignup?.(result.data.user);
 
   if (mode === "signup" && !result.data?.session) {
     return {

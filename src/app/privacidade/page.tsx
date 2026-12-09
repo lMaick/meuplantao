@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PublicPage, LegalSection } from "@/components/public-page";
 import Link from "next/link";
+import { AnalyticsPreferences } from "@/components/analytics/marketing-analytics";
 
 export const metadata: Metadata = {
   title: "Política de Privacidade | MeuPlantão",
@@ -56,6 +57,23 @@ export default function PrivacidadePage() {
           alguma e não utiliza cookies ou rastreadores de terceiros para publicidade comportamental.
         </p>
       </LegalSection>
+
+      <div id="medicao" className="scroll-mt-6">
+        <LegalSection title="Medição opcional de visitas">
+          <p>
+            Os cookies de acesso mantêm sua sessão e o site funcionando. Quando a medição está disponível,
+            você pode aceitar ou recusar os cookies opcionais do Google Analytics. Usamos essa medição para
+            entender visitas, cliques no teste grátis e cadastros criados por e-mail ou Google.
+          </p>
+          <p>
+            A medição usa um identificador do navegador e, quando existem na primeira visita, as etiquetas
+            de campanha do link. O MeuPlantão não envia e-mail, senha, identificador da conta, valores ou dados
+            de plantões para essa ferramenta. A medição fica desligada até você aceitar e não é usada para
+            personalizar anúncios. Você pode alterar a escolha neste navegador a qualquer momento.
+          </p>
+          <AnalyticsPreferences />
+        </LegalSection>
+      </div>
 
       <LegalSection title="3. O que você NÃO deve registrar">
         <p>
