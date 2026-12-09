@@ -229,7 +229,8 @@ test("contrato de segurança da rota /api/imports/ai e compatibilidade Play Stor
   assert.match(route, /sec-fetch-site/);
   assert.match(route, /auth\.getUser\(\)/);
   assert.match(route, /\.from\("subscriptions"\)/);
-  assert.match(route, /proDaysRemainingUntil/);
+  assert.match(route, /calculateTrial\(\s*authData\.user\.created_at,\s*sub\?\.status,\s*new Date\(\),\s*sub\?\.current_period_end,?\s*\)/);
+  assert.match(route, /if \(!trial\.isActive\)/);
   assert.match(route, /checkBillingLimit/);
   assert.match(route, /Cache-Control": "no-store"/);
   assert.doesNotMatch(route, /save_shift_with_obligation|\.insert\(/);

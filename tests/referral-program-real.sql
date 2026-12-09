@@ -139,10 +139,28 @@ begin
   perform pg_temp.must_referral(public.referral_admin_adjust(null, null, 'Estorno conferido', v_review, false, v_request) = v_data,
     'reenvio do ajuste não muda a vigência novamente');
 
+  select id into v_review from public.referral_bonuses where payment_id = 'referral-fixture-1' and kind = 'referrer';
+  perform public.referral_admin_adjust(null, null, 'Bônus mantido após revisão', v_review, true, gen_random_uuid());
+  v_data := public.referral_admin_report();
+  perform pg_temp.must_referral((v_data->>'pendingCount')::int = 0
+    and (v_data->'adjustments') @> '[{"resolution":"kept"},{"resolution":"removed"}]',
+    'relatório mostra as decisões de manter e retirar, inclusive quando as datas não mudam');
+
   v_data := public.referral_admin_adjust('buyer-1@referral.example.test', 10, 'Ajuste de teste', null, null, gen_random_uuid());
   perform pg_temp.must_referral((v_data->>'newEnd')::timestamptz = now() + interval '960 hours', 'ajuste soma dias');
   v_data := public.referral_admin_adjust('buyer-1@referral.example.test', -20, 'Ajuste de teste', null, null, gen_random_uuid());
   perform pg_temp.must_referral((v_data->>'newEnd')::timestamptz = now() + interval '720 hours', 'ajuste não corta dias pagos');
+
+  v_token := public.start_referral_visit(v_other_code, null);
+  v_buyer := pg_temp.referral_user('buyer-refund-in-trial@referral.example.test', now(), v_token);
+  perform pg_temp.referral_pay(v_buyer, 'referral-fixture-trial-refund', pg_temp.referral_quote(v_buyer));
+  perform public.reconcile_mercadopago_reversal('referral-fixture-trial-refund', v_buyer, 'refunded', 1, 30, 12.90);
+  select id into v_review from public.referral_bonuses where payment_id = 'referral-fixture-trial-refund' and kind = 'referred';
+  v_data := public.referral_admin_adjust(null, null, 'Retirar bônus após estorno', v_review, false, gen_random_uuid());
+  perform pg_temp.must_referral((v_data->>'previousEnd')::timestamptz = now() + interval '360 hours'
+    and (v_data->>'newEnd')::timestamptz = now(), 'retira o único bônus mesmo dentro do teste grátis');
+  perform pg_temp.must_referral((select status = 'canceled' from public.subscriptions where user_id = v_buyer),
+    'sem Pro restante, volta ao período de teste da conta');
 
   perform pg_temp.must_referral(not has_table_privilege('authenticated', 'public.referral_bonuses', 'select')
     and not has_function_privilege('authenticated', 'public.process_mercadopago_payment_with_referral(text,uuid,integer,integer,numeric,text,uuid,text)', 'execute')

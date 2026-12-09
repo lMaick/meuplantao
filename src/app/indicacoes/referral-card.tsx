@@ -62,7 +62,11 @@ export function ReferralCard({ link, bonusesGranted, bonusLimit, canAdminister }
           value={link}
           onFocus={(event) => event.currentTarget.select()}
         />
-        <Button type="button" className="h-11 w-full sm:w-auto" onClick={copyMessage}>
+        <Button
+          type="button"
+          className="h-11 w-full bg-[#006b37] text-white hover:bg-[#00592f] sm:w-auto dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90"
+          onClick={copyMessage}
+        >
           <Copy aria-hidden="true" />
           Copiar mensagem
         </Button>
@@ -82,7 +86,7 @@ export function ReferralCard({ link, bonusesGranted, bonusLimit, canAdminister }
         )}
       </div>
       <p className="border-t pt-4 text-sm text-muted-foreground">
-        {bonusesGranted} de {bonusLimit} bônus recebidos por você. Sem cobrança automática.
+        Você já recebeu {bonusesGranted} de até {bonusLimit} bônus. Bônus retirados após revisão também contam para esse limite. Sem cobrança automática.
       </p>
       {canAdminister && (
         <Link href="/admin/indicacoes" className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4">

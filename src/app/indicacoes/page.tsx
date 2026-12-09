@@ -16,7 +16,7 @@ export default async function ReferralPage() {
   url.searchParams.set("ref", referral.code);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
+    <div className="mx-auto max-w-2xl space-y-5 px-5 py-6">
       <PageHeader title="Indicar colega" />
       <ReferralCard
         link={url.toString()}

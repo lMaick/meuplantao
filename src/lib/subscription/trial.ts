@@ -135,7 +135,10 @@ export function calculateTrial(
       if (endTime > now.getTime()) {
         if (subscriptionStatus === "trialing" && createdAt) {
           const trial = buildFromDates(createdAt, now, null);
-          if (trial.isTrialing) return trial;
+          if (trial.isTrialing) {
+            const days = proDaysRemainingUntil(endIso, new Date(trial.trialEndsAt));
+            return days > 0 ? { ...trial, scheduledPro: { days, endsAt: endIso } } : trial;
+          }
         }
         const daysRemaining = Math.max(1, Math.ceil((endTime - now.getTime()) / MS_PER_DAY));
         return {
@@ -151,18 +154,7 @@ export function calculateTrial(
           proEndsAt: endIso,
         };
       }
-      // current_period_end expirado: cai para o fluxo de trial/status abaixo.
-      // Se o status ainda disser "active" mas sem vigência futura, trata como expirado
-      // (status financeiro sempre derivado dos dados reais — AGENTS.md).
-      const expiredFallback = buildExpired(createdAt, now, endIso);
-      const statusNormalized = subscriptionStatus?.trim().toLowerCase();
-      if (
-        statusNormalized === "active" ||
-        statusNormalized === "pro" ||
-        statusNormalized === "subscribed"
-      ) {
-        return expiredFallback;
-      }
+      // O Pro encerrou. Uma conta nova ainda pode ter dias do teste gratuito.
       return buildFromDates(createdAt, now, endIso);
     }
   }
@@ -174,28 +166,6 @@ export function calculateTrial(
 
 function emptyPro(): Pick<TrialInfo, "currentPeriodEnd" | "proDaysRemaining" | "proEndsAt"> {
   return { currentPeriodEnd: null, proDaysRemaining: 0, proEndsAt: null };
-}
-
-function buildExpired(
-  createdAt: string | Date | null | undefined,
-  now: Date,
-  expiredEnd: string | null,
-): TrialInfo {
-  const created = createdAt ? new Date(createdAt) : now;
-  const createdTime = isNaN(created.getTime()) ? now.getTime() : created.getTime();
-  const trialEndsAt = new Date(createdTime + TRIAL_DURATION_DAYS * MS_PER_DAY).toISOString();
-  return {
-    status: "expired",
-    daysRemaining: 0,
-    trialEndsAt,
-    isTrialing: false,
-    isExpired: true,
-    isActive: false,
-    totalDays: TRIAL_DURATION_DAYS,
-    currentPeriodEnd: expiredEnd,
-    proDaysRemaining: 0,
-    proEndsAt: null,
-  };
 }
 
 function buildFromDates(

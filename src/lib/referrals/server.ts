@@ -45,7 +45,13 @@ export type ReferralReport = {
   bonuses: number;
   pendingCount: number;
   pending: Array<{ id: string; email: string | null; kind: "referrer" | "referred"; flaggedAt: string }>;
-  adjustments: Array<DateChange & { id: string; email: string | null; reason: string; createdAt: string }>;
+  adjustments: Array<DateChange & {
+    id: string;
+    email: string | null;
+    reason: string;
+    createdAt: string;
+    resolution: "kept" | "removed" | null;
+  }>;
 };
 
 export async function getReferralReport(): Promise<ReferralReport | null> {

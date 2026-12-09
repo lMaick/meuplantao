@@ -392,6 +392,12 @@ export function SubscriptionCard({ className, payment, paymentId }: Subscription
                   ? "Para continuar cadastrando novos plantões e acompanhando repasses sem interrupções, ative seu plano Pro."
                   : "Durante a avaliação, você pode cadastrar plantões e acompanhar seus repasses. A importação de escalas com IA está disponível no Pro."}
               </p>
+              {trial.scheduledPro && (
+                <p className="mt-2 font-medium">
+                  Depois do teste, você tem {trial.scheduledPro.days === 1 ? "1 dia de Pro" : `${trial.scheduledPro.days} dias de Pro`},
+                  {" "}até {new Date(trial.scheduledPro.endsAt).toLocaleDateString("pt-BR", { timeZone: "America/Bahia" })}.
+                </p>
+              )}
             </div>
           </div>
         </div>

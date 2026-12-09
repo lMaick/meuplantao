@@ -30,7 +30,13 @@ export function AdjustmentForm({ requestId, bonusId }: { requestId: string; bonu
         <input id={"reason-" + key} name="reason" className={input} minLength={3} maxLength={300} required />
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" name="operation" value={bonusId ? "keep" : "add"} className="min-h-11" disabled={pending}>
+        <Button
+          type="submit"
+          name="operation"
+          value={bonusId ? "keep" : "add"}
+          className="min-h-11 bg-[#006b37] text-white hover:bg-[#00592f] dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90"
+          disabled={pending}
+        >
           {bonusId ? "Manter bônus" : "Somar dias"}
         </Button>
         <Button type="submit" name="operation" value="remove" variant="outline" className="min-h-11" disabled={pending}>

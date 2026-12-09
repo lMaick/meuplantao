@@ -2,7 +2,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function ReferralLoading() {
   return (
-    <div className="mx-auto max-w-2xl space-y-5" role="status">
+    <div className="mx-auto max-w-2xl space-y-5 px-5 py-6" role="status">
       <span className="sr-only">Carregando seu link de indicação.</span>
       <Skeleton className="h-8 w-36 motion-reduce:animate-none" />
       <div className="space-y-4 rounded-2xl border p-5" aria-hidden="true">

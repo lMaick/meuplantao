@@ -10,6 +10,8 @@ import { AdjustmentForm } from "./adjustment-form";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Relatório de indicações" };
 
+const reviewLabels = { kept: "Bônus mantido", removed: "Decisão de retirar o bônus" };
+
 export default async function ReferralAdminPage() {
   if (!isReferralProgramEnabled()) notFound();
   const report = await getReferralReport();
@@ -21,7 +23,7 @@ export default async function ReferralAdminPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="mx-auto max-w-3xl space-y-5 px-5 py-6">
       <PageHeader title="Relatório de indicações" />
       <dl className="grid gap-3 sm:grid-cols-3">
         {metrics.map(({ label, value }) => (
@@ -60,6 +62,7 @@ export default async function ReferralAdminPage() {
           {report.adjustments.map((entry) => (
             <li className="space-y-1 border-t pt-3 text-sm" key={entry.id}>
               <p className="break-words font-medium">{entry.email ?? "Conta sem e-mail"}</p>
+              <p className="text-muted-foreground">{entry.resolution ? reviewLabels[entry.resolution] : "Ajuste manual"}</p>
               <p className="break-words">{entry.reason}</p>
               <p className="text-muted-foreground">{referralDate(entry.createdAt)} · {referralDate(entry.previousEnd)} → {referralDate(entry.newEnd)}</p>
             </li>
