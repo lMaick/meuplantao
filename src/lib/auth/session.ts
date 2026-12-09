@@ -80,6 +80,8 @@ export function isPublicContentRoute(pathname: string): boolean {
 const PROTECTED_ROUTE_PREFIXES = [
   "/alertas",
   "/assinatura",
+  "/admin/indicacoes",
+  "/indicacoes",
   "/calendario",
   "/configuracoes",
   "/contatos",

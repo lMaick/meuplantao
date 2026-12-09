@@ -3,6 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { getCanonicalOrigin, isPreviewEnvironment, isProductionEnvironment } from "@/lib/config/site-url";
 import { safeNext } from "@/lib/auth/redirect";
+import { captureError } from "@/lib/observability";
+import { isReferralProgramEnabled, REFERRAL_COOKIE, referralToken } from "@/lib/referrals/config";
 
 /**
  * MAI-139: em produção e previews Vercel os redirects do callback usam
@@ -46,6 +48,16 @@ export async function GET(request: NextRequest) {
     if (error) return handleAuthError("oauth");
   } catch {
     return handleAuthError("oauth");
+  }
+  const invite = referralToken(request.cookies.get(REFERRAL_COOKIE)?.value);
+  if (!isRecovery && invite && isReferralProgramEnabled()) {
+    try {
+      const { data, error } = await supabase.rpc("claim_google_referral", { p_token: invite });
+      if (error) throw error;
+      if (data === true) response.cookies.delete(REFERRAL_COOKIE);
+    } catch (error) {
+      captureError(error, { route: "/auth/callback", rpcName: "claim_google_referral" });
+    }
   }
   return response;
 }

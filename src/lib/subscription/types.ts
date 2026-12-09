@@ -42,6 +42,8 @@ export interface TrialInfo {
   proDaysRemaining: number;
   /** Data limite ISO da vigência Pro. Null quando sem Pro ativa. */
   proEndsAt: string | null;
+  /** Acesso Pro já concedido, com início depois do fim do teste grátis. */
+  scheduledPro?: { days: number; endsAt: string };
   /** Catálogo de preços da conta (derivado de created_at). Ausente = catálogo antigo. */
   catalogVersion?: string;
 }

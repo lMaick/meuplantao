@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { isReferralProgramEnabled, REFERRAL_COOKIE, referralToken } from "@/lib/referrals/config";
 import { safeNext } from "@/lib/auth/redirect";
 import Link from "next/link";
 import { AuthForm } from "@/lib/auth/auth-forms";
@@ -16,6 +18,7 @@ export const metadata: Metadata = {
 export default async function CadastroPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
   const next = safeNext((await searchParams).next);
   const authOrigin = getCanonicalOrigin();
+  const invite = isReferralProgramEnabled() ? referralToken((await cookies()).get(REFERRAL_COOKIE)?.value) : null;
   return (
     <main className="flex min-h-screen items-center justify-center bg-muted/40 px-4 py-8">
       <section className="w-full max-w-md space-y-6 rounded-xl border bg-background p-6 shadow-sm sm:p-8">
@@ -24,7 +27,7 @@ export default async function CadastroPage({ searchParams }: { searchParams: Pro
           <h1 className="text-2xl font-semibold tracking-tight">Crie sua conta</h1>
           <p className="text-sm text-muted-foreground">Organize seus plantões em um só lugar.</p>
         </div>
-        <AuthForm mode="signup" next={next} authOrigin={authOrigin} />
+        <AuthForm mode="signup" next={next} authOrigin={authOrigin} referralInvite={invite} />
         <p className="text-center text-xs text-muted-foreground leading-relaxed">
           Ao criar sua conta, você concorda com nossos{" "}
           <Link href="/termos" className="font-medium text-foreground underline underline-offset-4">
