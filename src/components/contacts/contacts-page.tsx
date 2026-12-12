@@ -247,7 +247,10 @@ export function ContactsPage() {
           <div
             className="fixed inset-0 z-50 flex items-end bg-black/60 backdrop-blur-sm sm:items-center sm:justify-center sm:p-4"
             onKeyDown={(e) => {
-              if (e.key === "Escape" && !saving) setIsFormOpen(false);
+              if (e.key === "Escape") {
+                e.preventDefault();
+                backGuard.requestClose();
+              }
             }}
           >
             <section
@@ -266,7 +269,7 @@ export function ContactsPage() {
                   type="button"
                   variant="ghost"
                   size="icon"
-                  onClick={closeForm}
+                  onClick={backGuard.requestClose}
                   aria-label="Fechar formulário"
                   className="size-11 min-h-[44px] min-w-[44px]"
                 >
@@ -351,7 +354,7 @@ export function ContactsPage() {
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={closeForm}
+                    onClick={backGuard.requestClose}
                     disabled={saving}
                     className="min-h-[44px] w-full sm:w-auto"
                   >

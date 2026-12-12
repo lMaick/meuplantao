@@ -52,12 +52,14 @@ test("isShiftFormDirty: datas extras, retentativa de lote e subformulario contam
 });
 
 test("formulario de plantao: confirmacao propria, sem confirm() nativo para descartar", () => {
-  assert.match(calendar, /Descartar alterações\?/);
-  assert.match(calendar, />\s*Descartar\s*<\/Button>/);
-  assert.match(calendar, />\s*Continuar editando\s*<\/Button>/);
+  const prompt = read("src/components/ui/discard-prompt.tsx");
+  assert.match(prompt, /Descartar alterações\?/);
+  assert.match(prompt, />\s*Descartar\s*<\/Button>/);
+  assert.match(prompt, />\s*Continuar editando\s*<\/Button>/);
   assert.match(calendar, /isShiftFormDirty\(/);
-  assert.match(calendar, /useBackGuard\(true, close\)/);
-  assert.match(calendar, /function close\(\)[\s\S]*?if \(dirty\) \{\s*setConfirmDiscard\(true\);\s*return "keep-open";\s*\}\s*discardAndClose\(\);/);
+  assert.match(calendar, /useFormBackGuard\(\{ open: true, dirty, busy, onClose: discardAndClose \}\)/);
+  assert.match(calendar, /const close = backGuard\.requestClose/);
+  assert.match(calendar, /<DiscardPrompt onKeepEditing=\{backGuard\.keepEditing\} onDiscard=\{backGuard\.discard\} \/>/);
   // clique fora passa pelo mesmo close() com confirmacao
   assert.match(calendar, /event\.target === event\.currentTarget/);
   // Descartar real e o unico caminho que chama o close do pai (que cancela as chaves)

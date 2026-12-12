@@ -663,7 +663,7 @@ describe("Empirical Stress-Testing: Touch Targets >= 44x44px across Places, Cont
     assert.ok(closeButtonMatch, "Places modal close button must enforce 44x44px");
 
     // 5. Modal Cancelar button
-    const cancelModalMatch = placesPageCode.match(/onClick=\{closeForm\}[\s\S]*?min-h-\[44px\]/);
+    const cancelModalMatch = placesPageCode.match(/<Button\b[^>]*min-h-\[44px\][^>]*>\s*Cancelar\s*<\/Button>/);
     assert.ok(cancelModalMatch, "Places modal 'Cancelar' button must enforce min-h-[44px]");
 
     // 6. Modal Salvar button
@@ -700,7 +700,7 @@ describe("Empirical Stress-Testing: Touch Targets >= 44x44px across Places, Cont
     );
 
     // 6. Modal Cancelar & Salvar buttons
-    const cancelMatch = contactsPageCode.match(/onClick=\{closeForm\}[\s\S]*?min-h-\[44px\]/);
+    const cancelMatch = contactsPageCode.match(/<Button\b[^>]*min-h-\[44px\][^>]*>\s*Cancelar\s*<\/Button>/);
     const saveMatch = contactsPageCode.match(/type="submit"[\s\S]*?min-h-\[44px\]/);
     assert.ok(cancelMatch, "Contacts modal 'Cancelar' button must enforce min-h-[44px]");
     assert.ok(saveMatch, "Contacts modal 'Salvar alterações' button must enforce min-h-[44px]");

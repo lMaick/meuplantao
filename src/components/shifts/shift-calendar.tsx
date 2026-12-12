@@ -50,7 +50,8 @@ import {
   type FormValue,
 } from "@/lib/shifts/value-suggestion";
 import { useValuesHidden } from "@/components/privacy/hide-values-toggle";
-import { useBackGuard } from "@/lib/shifts/use-back-guard";
+import { useFormBackGuard } from "@/lib/forms/use-form-back-guard";
+import { DiscardPrompt } from "@/components/ui/discard-prompt";
 import { getHolidayMap, type Holiday, type HolidayKind } from "@/lib/holidays";
 import { useHolidayPrefs } from "@/lib/preferences/use-preferences";
 import { UFS } from "@/lib/preferences/holiday-prefs";
@@ -1225,8 +1226,6 @@ function Form({
     };
   }, []);
   const [error, setError] = useState("");
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const keepEditingRef = useRef<HTMLButtonElement>(null);
   const submitPendingPlaceRef = useRef<(() => Promise<Place | null>) | null>(null);
   const initialResponsibleType = obligation?.responsavel_contact_id
     ? "contato"
@@ -1324,23 +1323,8 @@ function Form({
     hasOpenSubform: addingContact || addingPlace || (places.length === 0 && firstPlaceEdited),
   });
 
-  // Fechar/Escape/clique fora/voltar: com alterações, pede confirmação antes de descartar.
-  function close(): "keep-open" | void {
-    if (busy) return "keep-open";
-    if (dirty) {
-      setConfirmDiscard(true);
-      return "keep-open";
-    }
-    discardAndClose();
-  }
-
-  // Mesmo vazio, o formulário ocupa um único passo no histórico do Android.
-  // O mesmo fechamento decide se é preciso confirmar o descarte.
-  useBackGuard(true, close);
-
-  useEffect(() => {
-    if (confirmDiscard) keepEditingRef.current?.focus();
-  }, [confirmDiscard]);
+  const backGuard = useFormBackGuard({ open: true, dirty, busy, onClose: discardAndClose });
+  const close = backGuard.requestClose;
   const bulkLabel = retry
     ? `Reenviar ${retry.failed.length} pendente${retry.failed.length > 1 ? "s" : ""}`
     : canRepeat && extraDates.length > 0
@@ -1468,9 +1452,9 @@ function Form({
         aria-label={shift ? "Editar plantão" : "Novo plantão"}
         onKeyDown={(event) => {
           if (event.key === "Escape" && !busy) {
+            event.preventDefault();
             event.stopPropagation();
-            if (confirmDiscard) setConfirmDiscard(false);
-            else close();
+            close();
           }
           if (event.key === "Tab") {
             const controls = Array.from(
@@ -2148,36 +2132,8 @@ function Form({
             </p>
           )}
 
-          {confirmDiscard && (
-            <div
-              role="alert"
-              className="mb-3 rounded-xl border border-destructive/30 bg-destructive/10 p-3 animate-in fade-in duration-200 motion-reduce:animate-none"
-            >
-              <p className="text-sm font-semibold text-destructive">Descartar alterações?</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                O que você preencheu neste formulário será perdido.
-              </p>
-              <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <Button
-                  type="button"
-                  variant="destructive"
-                  disabled={busy}
-                  onClick={discardAndClose}
-                  className="min-h-[44px] w-full sm:w-auto"
-                >
-                  Descartar
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  ref={keepEditingRef}
-                  onClick={() => setConfirmDiscard(false)}
-                  className="min-h-[44px] w-full sm:w-auto"
-                >
-                  Continuar editando
-                </Button>
-              </div>
-            </div>
+          {backGuard.confirmDiscard && (
+            <DiscardPrompt onKeepEditing={backGuard.keepEditing} onDiscard={backGuard.discard} />
           )}
 
           <div className="grid grid-cols-[1fr_2fr] gap-2 sm:flex sm:justify-end">

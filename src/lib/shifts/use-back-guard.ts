@@ -8,6 +8,22 @@ function hasGuard(state: GuardState): boolean {
   return Boolean(state && state[GUARD_KEY]);
 }
 
+type DraftWindow = {
+  CloseWatcher?: new () => EventTarget & { destroy(): void };
+};
+
+/** Com um rascunho, o primeiro Voltar abre a confirmação nativa sem mexer
+ * no histórico. O próximo é tratado pelo próprio <dialog>. */
+export function watchDraftClose(host: Window & DraftWindow, requestDiscard: () => void) {
+  if (!host.CloseWatcher) return;
+  const watcher = new host.CloseWatcher();
+  watcher.addEventListener("close", requestDiscard, { once: true });
+  return () => {
+    watcher.removeEventListener("close", requestDiscard);
+    watcher.destroy();
+  };
+}
+
 type OnBack = () => "keep-open" | void;
 
 /** O Voltar já consumiu a entrada. Só a repõe se a janela continuar aberta

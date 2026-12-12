@@ -1,6 +1,40 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bindBackGuard } from "../src/lib/shifts/use-back-guard.ts";
+import { bindBackGuard, watchDraftClose } from "../src/lib/shifts/use-back-guard.ts";
+
+test("com rascunho o fechamento do Android pede confirmação uma vez sem navegar", () => {
+  let active;
+  let destroyed = false;
+  class Watcher extends EventTarget {
+    constructor() { super(); active = this; }
+    destroy() { destroyed = true; }
+  }
+  const { tab, steps } = phone();
+  tab.CloseWatcher = Watcher;
+  let prompts = 0;
+  const dispose = watchDraftClose(tab, () => prompts++);
+  active.dispatchEvent(new Event("close"));
+  active.dispatchEvent(new Event("close"));
+  assert.equal(prompts, 1);
+  assert.deepEqual(steps, []);
+  dispose();
+  assert.ok(destroyed);
+  const cancel = watchDraftClose(tab, () => prompts++);
+  cancel();
+  active.dispatchEvent(new Event("close"));
+  assert.equal(prompts, 1);
+});
+
+test("sem CloseWatcher o navegador mantém a proteção pelo histórico", () => {
+  const { tab, back } = phone();
+  let prompts = 0;
+  assert.equal(watchDraftClose(tab, () => prompts++), undefined);
+  const dispose = bindBackGuard(tab, () => { prompts++; return "keep-open"; });
+  back();
+  assert.equal(prompts, 1);
+  dispose();
+  assert.equal(tab.history.state.route, "agenda");
+});
 
 function phone() {
   const tab = new EventTarget();
