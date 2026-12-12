@@ -30,7 +30,7 @@ import { canCreateShift, useSubscription } from "@/lib/subscription";
 import { useIsTwa } from "@/lib/twa/use-is-twa";
 import { listContacts, type Contact } from "@/lib/contacts";
 import { ShiftHandoffCard } from "@/components/shifts/shift-handoff-card";
-import { useValuesHidden } from "@/components/privacy/hide-values-toggle";
+import { HideValuesToggle, useValuesHidden } from "@/components/privacy/hide-values-toggle";
 import { canRepassShift, HANDOFF_KIND_SHORT, isPendingHandoff } from "@/lib/shifts/handoff";
 import {
   getShiftHandoff,
@@ -66,6 +66,11 @@ type Detail = {
   handoff: ShiftHandoff | null;
 };
 
+// Referência estável para rolar só quando a orientação aparecer.
+function scrollToCancelHint(node: HTMLDivElement | null) {
+  node?.scrollIntoView({ block: "nearest" });
+}
+
 export default function ShiftDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const valuesHidden = useValuesHidden();
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -73,6 +78,8 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
   const [id, setId] = useState("");
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
+  const [cancelHintId, setCancelHintId] = useState<string | null>(null);
+  if (!valuesHidden && cancelHintId !== null) setCancelHintId(null);
   const [notice, setNotice] = useState("");
   const [paywallOpen, setPaywallOpen] = useState(false);
   const router = useRouter();
@@ -133,7 +140,7 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
 
   async function cancelPaymentAction(payment: Payment) {
     if (valuesHidden) {
-      setMessage("Mostre os valores pelo ícone de olho para conferir o pagamento antes de cancelar.");
+      setCancelHintId(payment.id);
       return;
     }
     if (!confirm(`Deseja cancelar o pagamento de ${brl.format(Number(payment.valor))}?`)) return;
@@ -621,11 +628,23 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
                         variant="ghost"
                         disabled={busy === p.id}
                         onClick={() => void cancelPaymentAction(p)}
+                        aria-describedby={valuesHidden && cancelHintId === p.id ? "cancel-payment-hint" : undefined}
                         aria-label={valuesHidden ? "Cancelar pagamento" : `Cancelar pagamento de ${brl.format(Number(p.valor))}`}
                         className="min-h-[44px] text-destructive hover:bg-destructive/10 hover:text-destructive"
                       >
                         {busy === p.id ? "Cancelando..." : "Cancelar pagamento"}
                       </Button>
+                    )}
+                    {p.status === "registrado" && valuesHidden && cancelHintId === p.id && (
+                      <div
+                        className="flex w-full scroll-mb-28 items-center gap-2 rounded-lg bg-muted p-2"
+                        ref={scrollToCancelHint}
+                      >
+                        <HideValuesToggle />
+                        <p id="cancel-payment-hint" role="status" className="text-sm">
+                          Toque no olho para mostrar os valores. Confira o pagamento antes de cancelar.
+                        </p>
+                      </div>
                     )}
                     <div className="w-full">
                       <PaymentReceipt paymentId={p.id} readOnly={p.status === "cancelado"} onRequireEntitlement={ensureCanMutate} />

@@ -115,7 +115,8 @@ export default function PaymentsPage() {
   const paymentModalRef = useRef<HTMLDivElement>(null);
   useFocusTrap(modalRow !== null, paymentModalRef);
   useBackGuard(modalRow !== null, () => {
-    if (!modalSaving) closePaymentModal();
+    if (modalSaving) return "keep-open";
+    closePaymentModal();
   });
   const valuesHidden = useValuesHidden();
   const [revealed, setRevealed] = useState<"inline" | "modal" | null>(null);

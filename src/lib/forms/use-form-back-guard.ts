@@ -32,9 +32,12 @@ export function useFormBackGuard({
   }
 
   useBackGuard(open, () => {
-    if (busy) return;
-    if (dirty) setConfirmDiscard(true);
-    else onClose();
+    if (busy) return "keep-open";
+    if (dirty) {
+      setConfirmDiscard(true);
+      return "keep-open";
+    }
+    onClose();
   });
 
   const keepEditing = useCallback(() => setConfirmDiscard(false), []);

@@ -133,6 +133,20 @@ test("campos de digitação, assinatura, CSV e WhatsApp não usam valor-sensivel
   }
 });
 
+test("o cancelamento privado mostra a orientação no próprio pagamento antes de qualquer confirmação", () => {
+  const detail = read("src/app/calendario/plantao/[id]/page.tsx");
+  const action = detail.split("async function cancelPaymentAction")[1].split("if (!confirm(")[0];
+  assert.match(action, /if \(valuesHidden\) \{\s*setCancelHintId\(payment\.id\);\s*return;/);
+  assert.doesNotMatch(action, /removePayment|brl\.format|setMessage/);
+  const row = detail.split("detail.payments.map((p) => (")[1].split("<PaymentReceipt")[0];
+  assert.match(row, /valuesHidden && cancelHintId === p\.id &&/);
+  assert.match(row, /aria-describedby=.*"cancel-payment-hint"/);
+  assert.match(row, /ref=\{scrollToCancelHint\}/);
+  assert.match(detail.split("export default function ShiftDetailPage")[0], /function scrollToCancelHint[\s\S]*?scrollIntoView\(\{ block: "nearest" \}\)/);
+  assert.match(row, /<HideValuesToggle \/>/);
+  assert.match(row, /id="cancel-payment-hint" role="status"/);
+});
+
 test("modo privado exige ação explícita nos dois formulários antes de receber", () => {
   const page = read("src/components/payments/payments-page.tsx");
   assert.match(page, /hideInline = valuesHidden && revealed !== "inline"/);

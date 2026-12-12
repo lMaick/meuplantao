@@ -57,7 +57,7 @@ test("formulario de plantao: confirmacao propria, sem confirm() nativo para desc
   assert.match(calendar, />\s*Continuar editando\s*<\/Button>/);
   assert.match(calendar, /isShiftFormDirty\(/);
   assert.match(calendar, /useBackGuard\(true, close\)/);
-  assert.match(calendar, /function close\(\)[\s\S]*?if \(dirty\) \{\s*setConfirmDiscard\(true\);\s*return;\s*\}\s*discardAndClose\(\);/);
+  assert.match(calendar, /function close\(\)[\s\S]*?if \(dirty\) \{\s*setConfirmDiscard\(true\);\s*return "keep-open";\s*\}\s*discardAndClose\(\);/);
   // clique fora passa pelo mesmo close() com confirmacao
   assert.match(calendar, /event\.target === event\.currentTarget/);
   // Descartar real e o unico caminho que chama o close do pai (que cancela as chaves)

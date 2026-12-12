@@ -1325,11 +1325,11 @@ function Form({
   });
 
   // Fechar/Escape/clique fora/voltar: com alterações, pede confirmação antes de descartar.
-  function close() {
-    if (busy) return;
+  function close(): "keep-open" | void {
+    if (busy) return "keep-open";
     if (dirty) {
       setConfirmDiscard(true);
-      return;
+      return "keep-open";
     }
     discardAndClose();
   }

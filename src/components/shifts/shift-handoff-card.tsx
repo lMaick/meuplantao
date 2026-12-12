@@ -342,7 +342,7 @@ function HandoffEditorModal({
   }, []);
 
   const safeClose = useCallback(() => {
-    if (saving) return;
+    if (saving) return "keep-open" as const;
     onClose();
   }, [saving, onClose]);
 
