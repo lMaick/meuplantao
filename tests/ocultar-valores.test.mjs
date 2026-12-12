@@ -50,12 +50,12 @@ test("o script roda no <head>, junto dos outros", () => {
   assert.match(head, /hideValuesScript/);
 });
 
-test("o CSS borra, bloqueia seleção e respeita prefers-reduced-motion", () => {
+test("o CSS oculta de imediato, bloqueia seleção e mostra apenas a máscara", () => {
   const rule = /html\[data-ocultar-valores="true"\] \.valor-sensivel\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
-  assert.match(rule, /filter:\s*blur\(7px\)/);
+  assert.match(rule, /visibility:\s*hidden/);
   assert.match(rule, /user-select:\s*none/);
-  assert.match(css, /\.valor-sensivel\s*\{[^}]*transition:\s*filter/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.valor-sensivel\s*\{\s*transition:\s*none/);
+  assert.match(rule, /transition:\s*none/);
+  assert.match(css, /\.valor-sensivel::after\s*\{[^}]*content: "R\$ ••••";[^}]*visibility: visible/);
 });
 
 test("o botão liga e desliga o atributo, grava no localStorage e tem acessibilidade", () => {
@@ -130,4 +130,14 @@ test("campos de digitação, assinatura, CSV e WhatsApp não usam valor-sensivel
     const source = read(file);
     assert.doesNotMatch(source, /<(input|Input|textarea|Textarea|select|Select)\b[^>]*valor-sensivel/, file);
   }
+});
+
+test("modo privado exige ação explícita nos dois formulários antes de receber", () => {
+  const page = read("src/components/payments/payments-page.tsx");
+  assert.match(page, /hideInline = valuesHidden && revealed !== "inline"/);
+  assert.match(page, /hideModal = valuesHidden && revealed !== "modal"/);
+  assert.match(page, /hideInline \? \([\s\S]*?Mostrar valor[\s\S]*?\) : \([\s\S]*?id="inline-amount"/);
+  assert.match(page, /hideModal \? \([\s\S]*?Mostrar valor para conferir[\s\S]*?\) : \([\s\S]*?id="modal-amount"/);
+  assert.match(page, /if \(hideModal \|\| !modalRow/);
+  assert.match(page, /if \(hideInline \|\| inlineSaving\) return/);
 });

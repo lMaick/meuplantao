@@ -23,6 +23,7 @@ export function dueDateFromTerm(shiftDateIso: string, prazoDias: number | null):
   if (prazoDias === null || !Number.isInteger(prazoDias) || prazoDias < 0) return null;
   // Meio-dia UTC: soma de dias de calendário, imune a fuso e horário de verão.
   const date = new Date(`${shiftDateIso}T12:00:00Z`);
+  if (!Number.isFinite(date.getTime())) return null;
   date.setUTCDate(date.getUTCDate() + prazoDias);
   return date.toISOString().slice(0, 10);
 }
@@ -44,5 +45,22 @@ export function resolveRealizedDefaults(shift: ShiftForDefaults, place: PlaceDef
     responsavelTipo,
     responsavelId,
     completo: valor !== null && dataPrevista !== null,
+  };
+}
+
+export type ShiftPayer = { type: "" | "local" | "contato"; id: string };
+
+/** Só campos automáticos acompanham a data e o local. Uma escolha vazia também é explícita. */
+export function formPaymentTerms(
+  date: string,
+  place: PlaceDefaults | undefined,
+  chosenDate: string | null,
+  chosenPayer: ShiftPayer | null,
+): { dueDate: string; responsibleType: ShiftPayer["type"]; responsibleId: string } {
+  const defaults = place ? resolveRealizedDefaults({ data: date, valor_previsto: null }, place) : null;
+  return {
+    dueDate: chosenDate ?? defaults?.dataPrevista ?? "",
+    responsibleType: chosenPayer?.type ?? defaults?.responsavelTipo ?? "",
+    responsibleId: chosenPayer?.id ?? defaults?.responsavelId ?? "",
   };
 }

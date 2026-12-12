@@ -237,9 +237,10 @@ describe("Tier 5 [Adversarial-2]: Financial Precision & Balance Invariants", () 
     const paymentsPagePath = path.join(ROOT, "src/components/payments/payments-page.tsx");
     const pageSource = fs.readFileSync(paymentsPagePath, "utf8");
 
-    assert.ok(
-      pageSource.includes('payments.filter((p) => p.status === "registrado")'),
-      "payments-page.tsx must filter payments by status === 'registrado' so cancelled payments are excluded"
+    assert.match(
+      pageSource,
+      /const registered\s*=\s*payments\.filter\(\(p\)\s*=>\s*p\.status\s*===\s*"registrado"\s*&&\s*p\.data_pagamento\s*<=\s*today\s*\)/,
+      "The active receipts list must exclude cancelled payments and future dates"
     );
   });
 });

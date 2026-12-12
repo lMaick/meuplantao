@@ -44,7 +44,7 @@ export const TOURS: Record<TourId, TourStep[]> = {
     {
       target: "ocultar-valores",
       title: "Esconder os valores",
-      body: "Vai mostrar a tela para alguém? Toque no olho e os valores em reais ficam borrados. Toque de novo para ver.",
+      body: "Vai mostrar a tela para alguém? Toque no olho e os valores em reais ficam ocultos. Toque de novo para ver.",
     },
     {
       target: "assinatura",
@@ -62,7 +62,7 @@ export const TOURS: Record<TourId, TourStep[]> = {
     {
       target: "ocultar-valores",
       title: "Esconder os valores",
-      body: "Vai mostrar a tela para alguém? Toque no olho e os valores em reais ficam borrados. Toque de novo para ver.",
+      body: "Vai mostrar a tela para alguém? Toque no olho e os valores em reais ficam ocultos. Toque de novo para ver.",
     },
     {
       target: "assinatura",
@@ -96,7 +96,7 @@ export const TOURS: Record<TourId, TourStep[]> = {
     {
       target: "receber-resumo",
       title: "O que entrou e o que falta",
-      body: "Total dos plantões realizados, quanto já foi pago e quanto ainda falta receber no período.",
+      body: "Veja o saldo dos plantões selecionados. Em Recebimentos por data, confira o que entrou no mês, inclusive pagamentos parciais.",
     },
     {
       target: "receber-rapido",

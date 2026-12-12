@@ -42,7 +42,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PaymentsSkeleton } from "@/components/ui/skeletons";
 import { buildExtratoCsv, downloadExtratoCsv, extratoFilename, type ExtratoRow } from "@/lib/exports/extrato-csv";
 import { FinanceFilters } from "@/components/finance/finance-filters";
-import { ALL_PERIODS, ALL_PLACES, matchesShift } from "@/lib/finance-filters";
+import { ALL_PERIODS, ALL_PLACES, byDueDate, formatPeriodLabel, isMonthValue, matchesPeriod, matchesPlace, receivedInPeriod, receivedLabel } from "@/lib/finance-filters";
 import { useFocusTrap } from "@/lib/accessibility/use-focus-trap";
 import { useBackGuard } from "@/lib/shifts/use-back-guard";
 import { useValuesHidden } from "@/components/privacy/hide-values-toggle";
@@ -81,7 +81,10 @@ function parseValidFilter(value: string | null): Filter | null {
 export default function PaymentsPage() {
   const searchParams = useSearchParams();
   const paramFilter = parseValidFilter(searchParams.get("filter") || searchParams.get("status"));
-  const paramPeriod = searchParams.get("period");
+  const month = searchParams.get("period");
+  const paramPeriod = month && isMonthValue(month) ? month : null;
+  const statement = searchParams.get("filter") === "recebidos";
+  const [byForecast, setByForecast] = useState(false);
   const paramPlaceId = searchParams.get("placeId");
   const openObligationId = searchParams.get("open");
 
@@ -115,6 +118,11 @@ export default function PaymentsPage() {
     if (!modalSaving) closePaymentModal();
   });
   const valuesHidden = useValuesHidden();
+  const [revealed, setRevealed] = useState<"inline" | "modal" | null>(null);
+  // A permissão vale apenas para o formulário atual, enquanto o olho está fechado.
+  if (!valuesHidden && revealed !== null) setRevealed(null);
+  const hideInline = valuesHidden && revealed !== "inline";
+  const hideModal = valuesHidden && revealed !== "modal";
   // Mantém o botão Confirmar acima do teclado virtual no celular (Android Chrome).
   const [modalViewport, setModalViewport] = useState<{ bottom: number; top: number; height: number } | null>(null);
   const activeModalViewport = modalRow ? modalViewport : null;
@@ -162,6 +170,7 @@ export default function PaymentsPage() {
   const [inlineShiftId, setInlineShiftId] = useState("");
   const [inlineAmount, setInlineAmount] = useState("");
   const [inlineDate, setInlineDate] = useState(() => bahiaTodayIso());
+  const [loadError, setLoadError] = useState("");
   const [inlineError, setInlineError] = useState("");
   const [inlineSaving, setInlineSaving] = useState(false);
 
@@ -178,6 +187,7 @@ export default function PaymentsPage() {
         listPlaces(),
         listContacts(),
       ]);
+      setLoadError("");
       setPayments(p);
       setShifts(s);
       setObligations(o);
@@ -191,19 +201,21 @@ export default function PaymentsPage() {
   useEffect(() => {
     void Promise.resolve()
       .then(load)
-      .catch((e: unknown) => setInlineError(e instanceof Error ? e.message : "Não foi possível carregar os recebimentos."));
+      .catch((e: unknown) => setLoadError(e instanceof Error ? e.message : "Não foi possível carregar os recebimentos."));
   }, []);
 
   const rows = useMemo<Row[]>(() => {
+    const byShift = new Map(obligations.map((o) => [o.shift_id, o]));
     const placeNames = new Map(places.map((p) => [p.id, p.nome]));
     const contactNames = new Map(contacts.map((c) => [c.id, c.nome]));
     const contactPhones = new Map(contacts.map((c) => [c.id, normalizeBrazilianPhone(c.telefone)]));
 
     return shifts
-      .filter((s) => s.status === "realizado" && matchesShift(s, period, placeId))
+      .filter((s) => s.status === "realizado" && matchesPlace(s.place_id, placeId))
       .flatMap((shift) => {
-        const obligation = obligations.find((o) => o.shift_id === shift.id);
+        const obligation = byShift.get(shift.id);
         if (!obligation || obligation.valor_devido === null) return [];
+        if (!matchesPeriod(byForecast ? obligation.data_prevista : shift.data, period)) return [];
 
         const expected = Number(obligation.valor_devido);
         const balance = Math.max(0, Number(obligation.saldo ?? 0));
@@ -231,23 +243,19 @@ export default function PaymentsPage() {
           },
         ];
       });
-  }, [contacts, obligations, places, shifts, period, placeId]);
+  }, [contacts, obligations, places, shifts, period, placeId, byForecast]);
 
-  const visible = useMemo(
-    () =>
-      rows.filter(({ isOverdue: overdue, balance }) => {
-        if (filter === "todos") return true;
-        if (filter === "pagos") return balance === 0;
-        if (filter === "atrasados") return balance > 0 && overdue;
-        if (filter === "a-vencer") return balance > 0 && !overdue;
-        return true;
-      }),
-    [filter, rows]
-  );
+  const visible = useMemo(() => {
+    if (filter === "todos") return rows;
+    if (filter === "pagos") return rows.filter(({ balance }) => balance === 0);
+    return rows
+      .filter(({ balance, isOverdue }) => balance > 0 && isOverdue === (filter === "atrasados"))
+      .sort(byDueDate);
+  }, [filter, rows]);
 
   const totals = useMemo(
     () =>
-      rows.reduce(
+      visible.reduce(
         (r, row) => ({
           expected: r.expected + row.expected,
           received: r.received + row.received,
@@ -255,7 +263,7 @@ export default function PaymentsPage() {
         }),
         { expected: 0, received: 0, balance: 0 }
       ),
-    [rows]
+    [visible]
   );
 
   // Counts for filter pills
@@ -320,7 +328,7 @@ export default function PaymentsPage() {
       window.removeEventListener("resize", measure);
       observer?.disconnect();
     };
-  }, [loading, counts.todos, counts.atrasados, counts.aVencer, counts.pagos]);
+  }, [statement, loading, counts.todos, counts.atrasados, counts.aVencer, counts.pagos]);
 
   function scrollFilters(direction: "left" | "right") {
     const el = filterScrollRef.current;
@@ -340,34 +348,39 @@ export default function PaymentsPage() {
   const inlineAmountValue = Number(inlineAmount);
   const inlineAmountMissing = inlineAmount.trim() === "" || !Number.isFinite(inlineAmountValue) || inlineAmountValue <= 0;
   const inlineButtonDisabled =
-    inlineSaving || !selectedInline || inlineRemaining === 0 || inlineAmountMissing || !inlineDate;
+    hideInline || inlineSaving || !selectedInline || inlineRemaining === 0 || inlineAmountMissing || !inlineDate;
   // O que falta para habilitar o "Registrar" (nunca regra financeira: só orientação).
   const inlineMissingHint = !selectedInline
     ? "Escolha o plantão com saldo em aberto para registrar o pagamento."
-    : inlineRemaining === 0
-      ? "Este plantão não tem saldo em aberto."
-      : inlineAmountMissing || !inlineDate
-        ? "Informe o valor e a data do pagamento."
-        : "";
-  const registered = payments.filter((p) => p.status === "registrado");
+    : hideInline
+      ? "Mostre o valor para conferir antes de registrar."
+      : inlineRemaining === 0
+        ? "Este plantão não tem saldo em aberto."
+        : inlineAmountMissing || !inlineDate
+          ? "Informe o valor e a data do pagamento."
+          : "";
+  const today = bahiaTodayIso();
+  const registered = payments.filter((p) => p.status === "registrado" && p.data_pagamento <= today);
 
   useEffect(() => {
-    if (loading || autoOpenedRef.current || !openObligationId) return;
+    if (statement || loading || autoOpenedRef.current || !openObligationId) return;
     const target = rows.find(({ obligation }) => obligation.id === openObligationId);
     if (!target) return;
 
-    autoOpenedRef.current = true;
     const timer = window.setTimeout(() => {
+      autoOpenedRef.current = true;
+      setRevealed(null);
       setModalRow(target);
       setModalAmount(target.balance > 0 ? target.balance.toFixed(2) : "");
       setModalDate(bahiaTodayIso());
       setModalError("");
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [loading, openObligationId, rows]);
+  }, [statement, loading, openObligationId, rows]);
 
   // Modal actions
   function openPaymentModal(row: Row) {
+    setRevealed(null);
     setModalRow(row);
     setModalAmount(row.balance > 0 ? row.balance.toFixed(2) : "");
     setModalDate(bahiaTodayIso());
@@ -375,6 +388,7 @@ export default function PaymentsPage() {
   }
 
   function closePaymentModal() {
+    setRevealed(null);
     setModalRow(null);
     setModalAmount("");
     setModalError("");
@@ -382,7 +396,7 @@ export default function PaymentsPage() {
 
   async function handleModalSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!modalRow || modalSubmittingRef.current) return;
+    if (hideModal || !modalRow || modalSubmittingRef.current) return;
 
     setModalError("");
     const value = Number(modalAmount);
@@ -393,7 +407,7 @@ export default function PaymentsPage() {
     }
 
     if (value > modalRow.balance) {
-      setModalError(valuesHidden ? "O valor não pode exceder o saldo restante." : `O valor não pode exceder o saldo restante (${money.format(modalRow.balance)}).`);
+      setModalError("O valor não pode exceder o saldo restante.");
       return;
     }
 
@@ -433,6 +447,7 @@ export default function PaymentsPage() {
   // Inline submit (general form)
   async function handleInlineSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (hideInline || inlineSaving) return;
     setInlineError("");
     const value = Number(inlineAmount);
 
@@ -458,7 +473,10 @@ export default function PaymentsPage() {
         valor: value,
         data_pagamento: inlineDate,
       });
+      setRevealed(null);
       setInlineAmount("");
+      setConfirmation("Recebimento registrado. Saldo atualizado.");
+      setInlineShiftId("");
       await load();
     } catch (e: unknown) {
       setInlineError(e instanceof Error ? e.message : "Não foi possível registrar o pagamento.");
@@ -478,6 +496,7 @@ export default function PaymentsPage() {
   }
 
   function exportCsv() {
+    if (valuesHidden && !window.confirm("O arquivo inclui os valores ocultos. Exportar mesmo assim?")) return;
     const extrato: ExtratoRow[] = visible.map(
       ({ shift, obligation, placeName, responsible, expected, received, balance, isOverdue: overdue }) => ({
         dataPlantao: shift.data,
@@ -499,6 +518,66 @@ export default function PaymentsPage() {
     return <PaymentsSkeleton />;
   }
 
+  if (loadError) {
+    return (
+      <div className="space-y-4 p-5">
+        <p role="alert">{loadError}</p>
+        <Button type="button" onClick={() => {
+          setLoading(true);
+          void load().catch(() => setLoadError("Não foi possível carregar os recebimentos."));
+        }}>Tentar novamente</Button>
+      </div>
+    );
+  }
+
+  if (statement) {
+    const { entries, total } = receivedInPeriod(payments, obligations, shifts, today, period, placeId);
+    const names = new Map(places.map((place) => [place.id, place.nome]));
+    return (
+      <div className="mx-auto max-w-3xl space-y-4 px-4 py-5">
+        <Link className="inline-flex min-h-[44px] items-center gap-1 font-medium text-primary"
+          href={{ pathname: "/pagamentos", query: { period, placeId, filter: "todos" } }}>
+          <ChevronLeft aria-hidden="true" className="size-4" /> A receber por plantão
+        </Link>
+        <h1 className="text-2xl font-bold">Recebimentos por data</h1>
+        <FinanceFilters periodLabel="Mês do pagamento" period={period} placeId={placeId} places={places}
+          onPeriodChange={setPeriod} onPlaceChange={setPlaceId} />
+        <section aria-live="polite" className="rounded-2xl border border-primary/25 bg-primary/5 p-4">
+          <h2 className="text-sm font-medium">{receivedLabel(period)}</h2>
+          <p className="valor-sensivel text-2xl font-bold tabular-nums">{money.format(total)}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {entries.length} {entries.length === 1 ? "pagamento" : "pagamentos"} · Inclui parcelas de plantões de outros meses.
+          </p>
+        </section>
+        {entries.length === 0 && <p>Nenhum pagamento registrado neste período e local.</p>}
+        <ul className="divide-y rounded-2xl bg-card px-4">
+          {entries.map(({ payment, shift }) => {
+            const details = (
+              <div className="flex flex-wrap items-center justify-between gap-2 py-4">
+                <div className="min-w-0">
+                  <p className="break-words font-semibold">{shift ? names.get(shift.place_id) ?? "Local não informado" : "Plantão indisponível"}</p>
+                  <p className="text-sm">Recebido em {formatDate(payment.data_pagamento)}</p>
+                  {shift && <p className="text-sm text-muted-foreground">Plantão de {formatDate(shift.data)}</p>}
+                </div>
+                <span className="valor-sensivel font-bold tabular-nums text-primary">{money.format(Number(payment.valor))}</span>
+              </div>
+            );
+            return (
+              <li key={payment.id}>
+                {shift ? (
+                  <Link className="block rounded-lg hover:bg-muted focus-visible:ring-2"
+                    href={{ pathname: '/calendario/plantao/' + shift.id, query: { pagamento: payment.id } }}>
+                    {details}
+                  </Link>
+                ) : details}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    );
+  }
+
   const filters: [Filter, string, number][] = [
     ["todos", "Todos", counts.todos],
     ["atrasados", "Atrasados", counts.atrasados],
@@ -507,7 +586,7 @@ export default function PaymentsPage() {
   ];
 
   return (
-    <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6 text-foreground">
+    <div className="mx-auto w-full max-w-6xl space-y-4 px-4 py-4 sm:px-6 text-foreground">
       {confirmation && (
         <div
           role="status"
@@ -519,12 +598,7 @@ export default function PaymentsPage() {
       )}
       {/* Page Header */}
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">A receber</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Acompanhe e registre os pagamentos de cada plantão realizado.
-          </p>
-        </div>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">A receber</h1>
         <Button
           type="button"
           variant="outline"
@@ -540,60 +614,57 @@ export default function PaymentsPage() {
 
       {/* Period & Place Filter Bar + Statement Summary */}
       <div className="space-y-3">
-        <FinanceFilters
-          period={period}
-          placeId={placeId}
-          places={places}
-          onPeriodChange={setPeriod}
-          onPlaceChange={setPlaceId}
-        />
+        <details className="group rounded-xl border bg-card px-3">
+          <summary className="flex min-h-[48px] cursor-pointer list-none items-center gap-2 text-sm">
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 group-open:rotate-90" />
+            <span className="font-semibold">Filtros</span>
+            <span className="min-w-0 truncate text-muted-foreground">
+              {period === ALL_PERIODS ? "Todos os meses" : (byForecast ? "Previsão " : "Plantões ") + formatPeriodLabel(period)}
+              {" · "}{places.find((place) => place.id === placeId)?.nome ?? "Todos os locais"}
+            </span>
+          </summary>
+          <div className="pb-3">
+            <label className="flex min-h-[44px] items-center gap-2 text-sm">
+              <input type="checkbox" className="size-5 accent-primary" checked={byForecast}
+                onChange={(event) => setByForecast(event.target.checked)} />
+              Filtrar pela data prevista
+            </label>
+            <FinanceFilters
+              periodLabel={byForecast ? "Mês previsto para receber" : "Mês do plantão"}
+              period={period}
+              placeId={placeId}
+              places={places}
+              onPeriodChange={setPeriod}
+              onPlaceChange={setPlaceId}
+            />
+          </div>
+        </details>
 
         <section data-tour="receber-resumo" aria-labelledby="receivables-summary-title">
           <h2 id="receivables-summary-title" className="sr-only">
-            Resumo dos recebimentos
+            Resumo dos plantões selecionados
           </h2>
-          <div className="grid gap-3 sm:grid-cols-3" aria-label="Métricas financeiras do período">
-            <div className="rounded-2xl border border-amber-500/35 bg-amber-500/5 p-4 sm:p-5">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
-                <CircleAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                <span>Ainda falta receber</span>
-              </div>
-              <p className={cn("valor-sensivel mt-2.5 text-2xl font-bold tracking-tight tabular-nums sm:text-3xl", totals.balance > 0 ? "text-amber-700 dark:text-amber-400" : "text-foreground")}>
-                {money.format(totals.balance)}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-live="polite">
+            <div className="col-span-2 rounded-xl border border-amber-500/35 bg-amber-500/5 p-3 sm:col-span-1">
+              <p className="flex items-center gap-1 text-sm font-medium">
+                <CircleAlert className="size-4" aria-hidden="true" />
+                {filter === "atrasados" ? "Em atraso" : filter === "a-vencer" ? "A vencer" : "Ainda falta receber"}
               </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {counts.atrasados > 0
-                  ? `${counts.atrasados} em atraso`
-                  : `${counts.aVencer} a vencer`}
-              </p>
+              <p className="valor-sensivel text-xl font-bold tabular-nums">{money.format(totals.balance)}</p>
             </div>
-
-            <div className="rounded-2xl border border-border/60 bg-card p-4 sm:p-5">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <ArrowDownToLine className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                <span>Já recebido</span>
-              </div>
-              <p className="valor-sensivel mt-2.5 text-2xl font-bold tracking-tight tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-3xl">
-                {money.format(totals.received)}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {counts.pagos} {counts.pagos === 1 ? "plantão quitado" : "plantões quitados"}
-              </p>
+            <div className="rounded-xl border bg-card p-3">
+              <p className="flex items-center gap-1 text-sm"><ArrowDownToLine className="size-4" /> Já recebido</p>
+              <p className="valor-sensivel break-words font-bold tabular-nums">{money.format(totals.received)}</p>
             </div>
-
-            <div className="rounded-2xl border border-border/60 bg-card p-4 sm:p-5">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <WalletCards className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                <span>Total dos plantões</span>
-              </div>
-              <p className="valor-sensivel mt-2.5 text-2xl font-bold tracking-tight tabular-nums text-foreground sm:text-3xl">
-                {money.format(totals.expected)}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {rows.length} {rows.length === 1 ? "plantão realizado" : "plantões realizados"}
-              </p>
+            <div className="rounded-xl border bg-card p-3">
+              <p className="flex items-center gap-1 text-sm"><WalletCards className="size-4" /> Total dos plantões</p>
+              <p className="valor-sensivel break-words font-bold tabular-nums">{money.format(totals.expected)}</p>
             </div>
           </div>
+          <Link className="inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-primary"
+            href={{ pathname: "/pagamentos", query: { period, placeId, filter: "recebidos" } }}>
+            Recebimentos por data <ArrowUpRight aria-hidden="true" className="size-4" />
+          </Link>
         </section>
       </div>
 
@@ -603,7 +674,7 @@ export default function PaymentsPage() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 id="receivables-title" className="text-xl font-bold tracking-tight">
-              Obrigações e recebimentos
+              Plantões selecionados
             </h2>
             <p className="text-sm text-muted-foreground">
               {visible.length} {visible.length === 1 ? "registro encontrado" : "registros encontrados"}
@@ -730,7 +801,7 @@ export default function PaymentsPage() {
 
         {/* Content Body: EmptyState vs Card Grid */}
         {visible.length === 0 ? (
-          rows.length === 0 ? (
+          rows.length === 0 && period === ALL_PERIODS && placeId === ALL_PLACES ? (
             <EmptyState
               icon={CreditCard}
               title="Nenhum recebimento encontrado"
@@ -763,6 +834,7 @@ export default function PaymentsPage() {
                   variant="outline"
                   className="h-11 min-h-[44px] px-5 font-medium"
                   onClick={() => {
+                    setByForecast(false);
                     setFilter("todos");
                     setPeriod(ALL_PERIODS);
                     setPlaceId(ALL_PLACES);
@@ -804,12 +876,14 @@ export default function PaymentsPage() {
                 >
                   <div>
                     {/* Top Row: Meta and Status Badge */}
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1">
-                        <p className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-                          <User className="size-3.5 shrink-0" />
-                          <span>{responsible}</span>
-                        </p>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-1 break-words">
+                        {obligation.responsavel_contact_id || obligation.responsavel_place_id !== shift.place_id ? (
+                          <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                            <User className="size-3.5 shrink-0" />
+                            {responsible}
+                          </p>
+                        ) : null}
                         <h3 className="text-base font-bold tracking-tight text-foreground">{placeName}</h3>
                         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                           <span className="flex items-center gap-1">
@@ -832,30 +906,20 @@ export default function PaymentsPage() {
                       <FinancialStatusBadge status="realizado" isOverdue={overdue} balance={balance} />
                     </div>
 
-                    {/* Financial Metrics Grid */}
-                    <dl className="mt-5 grid grid-cols-3 gap-3 rounded-xl bg-muted/40 p-3 text-sm">
-                      <div>
-                        <dt className="text-xs text-muted-foreground">Data prevista</dt>
-                        <dd className={`mt-0.5 font-semibold text-xs sm:text-sm ${overdue ? "text-destructive font-bold" : ""}`}>
-                          {formatDate(obligation.data_prevista)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs text-muted-foreground">Devido</dt>
-                        <dd className="valor-sensivel mt-0.5 font-semibold tabular-nums text-xs sm:text-sm text-foreground">{money.format(expected)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs text-muted-foreground">Recebido</dt>
-                        <dd className="valor-sensivel mt-0.5 font-semibold tabular-nums text-xs sm:text-sm text-emerald-600 dark:text-emerald-400">
-                          {money.format(received)}
-                        </dd>
-                      </div>
-                    </dl>
+                    <p className={cn("mt-2 text-sm", overdue && "font-semibold text-destructive")}>
+                      Data prevista · {formatDate(obligation.data_prevista)}
+                    </p>
+                    {received > 0 && !isPaid && (
+                      <p className="text-sm text-muted-foreground">
+                        Recebido <span className="valor-sensivel">{money.format(received)}</span> de{" "}
+                        <span className="valor-sensivel">{money.format(expected)}</span>
+                      </p>
+                    )}
 
                     {/* Balance and Shift Link */}
-                    <div className="mt-4 flex items-center justify-between border-t border-border/80 pt-4">
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <p className="text-xs text-muted-foreground">Saldo restante</p>
+                        <p className="text-xs text-muted-foreground">{isPaid ? "Recebido" : "Saldo restante"}</p>
                         <p
                           className={`valor-sensivel text-lg font-bold tabular-nums tracking-tight ${
                             isPaid
@@ -865,7 +929,7 @@ export default function PaymentsPage() {
                               : "text-foreground"
                           }`}
                         >
-                          {money.format(balance)}
+                          {money.format(isPaid ? received : balance)}
                         </p>
                       </div>
 
@@ -929,7 +993,7 @@ export default function PaymentsPage() {
                   </div>
 
                   {/* Quick-Action Button "Receber" */}
-                  <div className="mt-5 pt-3 border-t border-border/60">
+                  <div className="mt-2">
                     {balance > 0 ? (
                       <Button
                         type="button"
@@ -937,7 +1001,7 @@ export default function PaymentsPage() {
                         onClick={() => openPaymentModal(row)}
                       >
                         <DollarSign className="size-4.5" />
-                        Receber <span className="valor-sensivel">{money.format(balance)}</span>
+                        Registrar recebimento
                       </Button>
                     ) : (
                       <div className="flex h-11 min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-emerald-500/10 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
@@ -965,7 +1029,8 @@ export default function PaymentsPage() {
               onChange={(e) => {
                 setInlineShiftId(e.target.value);
                 const found = rows.find((r) => r.shift.id === e.target.value);
-                if (found) setInlineAmount(found.balance.toFixed(2));
+                setRevealed(null);
+                setInlineAmount(found ? found.balance.toFixed(2) : "");
               }}
             >
               <option value="">Selecione um plantão</option>
@@ -979,19 +1044,33 @@ export default function PaymentsPage() {
             </Select>
           </label>
 
-          <label className="grid gap-1.5 text-sm font-medium">
-            <span>Valor (R$)</span>
-            <Input
-              type="number"
-              min="0.01"
-              max={inlineRemaining || undefined}
-              step="0.01"
-              value={inlineAmount}
-              onChange={(e) => setInlineAmount(e.target.value)}
-              placeholder="0,00"
-              className="h-11 min-h-[44px] text-base md:text-sm font-normal"
-            />
-          </label>
+          {hideInline ? (
+            <Button type="button" variant="outline" className="min-h-[44px]" disabled={!selectedInline} onClick={() => setRevealed("inline")}>
+              Mostrar valor
+            </Button>
+          ) : (
+            <div className="grid gap-1.5 text-sm font-medium">
+              <div className="flex items-center justify-between">
+                <label htmlFor="inline-amount">Valor (R$)</label>
+                {valuesHidden && (
+                  <button type="button" className="min-h-[44px] px-2 text-primary" onClick={() => setRevealed(null)}>
+                    Ocultar
+                  </button>
+                )}
+              </div>
+              <Input
+                id="inline-amount"
+                type="number"
+                min="0.01"
+                max={inlineRemaining || undefined}
+                step="0.01"
+                value={inlineAmount}
+                onChange={(e) => setInlineAmount(e.target.value)}
+                placeholder="0,00"
+                className="h-11 min-h-[44px] text-base md:text-sm font-normal"
+              />
+            </div>
+          )}
 
           <label className="grid gap-1.5 text-sm font-medium">
             <span>Data de recebimento</span>
@@ -1096,33 +1175,39 @@ export default function PaymentsPage() {
 
             {/* Form */}
             <form onSubmit={handleModalSubmit} className="mt-5 space-y-4">
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label htmlFor="modal-amount" className="text-sm font-semibold text-foreground">
-                    Valor a receber (R$)
-                  </label>
-                  <button
-                    type="button"
-                    className="text-xs font-semibold text-primary hover:underline cursor-pointer"
-                    onClick={() => setModalAmount(modalRow.balance.toFixed(2))}
-                  >
-                    Valor integral
-                  </button>
+              {hideModal ? (
+                <Button type="button" variant="outline" className="min-h-[44px] w-full" onClick={() => setRevealed("modal")}>
+                  Mostrar valor para conferir
+                </Button>
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="modal-amount" className="text-sm font-semibold text-foreground">
+                      Valor a receber (R$)
+                    </label>
+                    <button
+                      type="button"
+                      className="min-h-[44px] text-xs font-semibold text-primary hover:underline cursor-pointer"
+                      onClick={() => setModalAmount(modalRow.balance.toFixed(2))}
+                    >
+                      Valor integral
+                    </button>
+                  </div>
+                  <Input
+                    id="modal-amount"
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    max={modalRow.balance}
+                    required
+                    autoFocus
+                    value={modalAmount}
+                    onChange={(e) => setModalAmount(e.target.value)}
+                    placeholder="0,00"
+                    className="h-11 min-h-[44px] text-base md:text-sm font-semibold text-lg"
+                  />
                 </div>
-                <Input
-                  id="modal-amount"
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  max={modalRow.balance}
-                  required
-                  autoFocus
-                  value={modalAmount}
-                  onChange={(e) => setModalAmount(e.target.value)}
-                  placeholder="0,00"
-                  className="h-11 min-h-[44px] text-base md:text-sm font-semibold text-lg"
-                />
-              </div>
+              )}
 
               <div className="space-y-1.5">
                 <label htmlFor="modal-date" className="text-sm font-semibold text-foreground">
@@ -1157,7 +1242,7 @@ export default function PaymentsPage() {
                 </Button>
                 <Button
                   type="submit"
-                  disabled={modalSaving}
+                  disabled={modalSaving || hideModal}
                   className="h-11 min-h-[44px] flex-1 font-semibold"
                 >
                   {modalSaving ? "Salvando..." : "Confirmar"}
@@ -1169,7 +1254,7 @@ export default function PaymentsPage() {
       )}
 
       <PageTour id="receber" steps={TOURS.receber} ready={!modalRow} />
-    </main>
+    </div>
   );
 }
 
