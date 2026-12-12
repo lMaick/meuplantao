@@ -79,3 +79,9 @@ export function receivedInPeriod<
 export function byDueDate<T extends { obligation: { data_prevista: string } }>(a: T, b: T) {
   return a.obligation.data_prevista.localeCompare(b.obligation.data_prevista);
 }
+
+/** Primeiro o que falta receber, por vencimento. Quitados conservam a ordem dos plantões. */
+export function byOpenBalanceAndDueDate<T extends { balance: number; obligation: { data_prevista: string } }>(a: T, b: T) {
+  if (a.balance === 0 || b.balance === 0) return Number(a.balance === 0) - Number(b.balance === 0);
+  return byDueDate(a, b);
+}

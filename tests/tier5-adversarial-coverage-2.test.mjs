@@ -470,10 +470,9 @@ describe("Tier 5 [Adversarial-2]: Mobile Viewports & Keyboard Accessibility", ()
 
     // 5. Alerts list description leading-relaxed
     const alertsSource = fs.readFileSync(path.join(ROOT, "src/components/alerts/alerts-list.tsx"), "utf8");
-    assert.ok(
-      alertsSource.includes("truncate") && alertsSource.includes("leading-relaxed"),
-      "alerts-list.tsx must truncate title and provide leading-relaxed text wrap for descriptions"
-    );
+    assert.match(alertsSource, /<h2 className="[^"]*\[overflow-wrap:anywhere\][^"]*"/);
+    assert.match(alertsSource, /<p className="[^"]*leading-relaxed[^"]*\[overflow-wrap:anywhere\][^"]*"/);
+    assert.doesNotMatch(alertsSource, /<h2 className="[^"]*truncate/);
   });
 
   test("[CH2-MOB-03] Modal dialog keyboard dismissals (Escape key) audit", () => {

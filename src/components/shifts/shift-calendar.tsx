@@ -33,6 +33,7 @@ import { BulkCreateSession, MAX_BULK_DATES, type BulkFailure } from "@/lib/shift
 import { applyPendingPlace, isAvailablePlace } from "@/lib/shifts/pending-place";
 import { crossesMidnight, findShiftConflicts } from "@/lib/shifts/conflict";
 import { formPaymentTerms, type ShiftPayer } from "@/lib/shifts/place-defaults";
+import { hasPaymentForObligation } from "@/lib/payments";
 import { getShiftObligation, listObligations, type Obligation } from "@/lib/obligations";
 import type { Place } from "@/lib/places";
 import { InlinePlaceForm } from "@/components/shifts/inline-place-form";
@@ -773,14 +774,14 @@ export function ShiftCalendar({
         </section>
 
         {/* Day Agenda Aside */}
-        <div data-tour="agenda-dia" className="grid min-w-0">
+        <div className="grid min-w-0">
         <aside className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-4">
-          <div className="flex items-start justify-between gap-2">
+          <div data-tour="agenda-dia" className="flex items-start justify-between gap-2">
             <div>
               <p className="text-xs font-medium text-muted-foreground">
                 Plantões do dia
               </p>
-              <h2 className="mt-0.5 text-lg font-bold capitalize tracking-tight text-foreground">
+              <h2 className="mt-0.5 text-lg font-bold first-letter:uppercase tracking-tight text-foreground">
                 {new Date(`${selected}T12:00:00`).toLocaleDateString("pt-BR", {
                   weekday: "short",
                   day: "numeric",
@@ -1117,22 +1118,27 @@ function TemplateDot({ template }: { template?: ShiftTemplate }) {
   return template ? <span aria-hidden="true" className={cn("mr-1.5 inline-block size-2.5 rounded-full", templateColors[template.cor])} /> : null;
 }
 
-function ShiftEditor(props: Omit<ComponentProps<typeof Form>, "obligation">) {
+function ShiftEditor(props: Omit<ComponentProps<typeof Form>, "obligation" | "hasPaymentHistory">) {
   const shiftId = props.shift?.status === "realizado" ? props.shift.id : undefined;
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ obligation: Obligation | null } | "error" | null>(null);
+  const [result, setResult] = useState<{ obligation: Obligation | null; hasPaymentHistory: boolean } | "error" | null>(null);
   useEffect(() => {
     if (!shiftId) return;
     let active = true;
-    void getShiftObligation(shiftId).then(
-      obligation => { if (active) setResult({ obligation }); },
-      () => { if (active) setResult("error"); },
-    );
+    void getShiftObligation(shiftId)
+      .then(async (obligation) => {
+        if (!active) return;
+        const hasPaymentHistory = obligation ? await hasPaymentForObligation(obligation.id) : false;
+        if (active) setResult({ obligation, hasPaymentHistory });
+      })
+      .catch(() => { if (active) setResult("error"); });
     return () => { active = false; };
   }, [shiftId, attempt]);
 
   if (!shiftId) return <Form {...props} />;
-  if (result && result !== "error") return <Form {...props} obligation={result.obligation ?? undefined} />;
+  if (result && result !== "error") {
+    return <Form {...props} obligation={result.obligation ?? undefined} hasPaymentHistory={result.hasPaymentHistory} />;
+  }
   return (
     <div className="fixed inset-x-4 bottom-24 z-50 mx-auto max-w-md rounded-xl border bg-background p-4 shadow-lg">
       <p role={result === "error" ? "alert" : "status"}>
@@ -1154,6 +1160,7 @@ function Form({
   shift,
   existingShifts,
   obligation,
+  hasPaymentHistory = false,
   places,
   contacts,
   onPlaceCreated,
@@ -1173,6 +1180,7 @@ function Form({
   /** Todos os plantões já carregados, para avisar de conflito de horário. */
   existingShifts: Shift[];
   obligation?: Obligation;
+  hasPaymentHistory?: boolean;
   places: Place[];
   contacts: Contact[];
   onPlaceCreated: (place: Place) => void;
@@ -1264,6 +1272,7 @@ function Form({
   const [moreOpen, setMoreOpen] = useState(false);
   const [chosenDate, setDueDate] = useState<string | null>(obligation?.data_prevista ?? null);
   const [addingPlace, setAddingPlace] = useState(false);
+  const [firstPlaceEdited, setFirstPlaceEdited] = useState(false);
   const [addingContact, setAddingContact] = useState(false);
   const showPlaceForm = places.length === 0 || addingPlace;
   const currentPlace = places.find((p) => p.id === placeId);
@@ -1312,7 +1321,7 @@ function Form({
   const [initialSnapshot] = useState<ShiftFormSnapshot>(() => currentSnapshot);
   const dirty = templateId !== originalTemplate || creatingTemplate || isShiftFormDirty(initialSnapshot, currentSnapshot, {
     hasBulkRetry: retry !== null,
-    hasOpenSubform: addingContact || (addingPlace && places.length > 0),
+    hasOpenSubform: addingContact || addingPlace || (places.length === 0 && firstPlaceEdited),
   });
 
   // Fechar/Escape/clique fora/voltar: com alterações, pede confirmação antes de descartar.
@@ -1325,9 +1334,9 @@ function Form({
     discardAndClose();
   }
 
-  useBackGuard(dirty, () => {
-    if (!busy) setConfirmDiscard(true);
-  });
+  // Mesmo vazio, o formulário ocupa um único passo no histórico do Android.
+  // O mesmo fechamento decide se é preciso confirmar o descarte.
+  useBackGuard(true, close);
 
   useEffect(() => {
     if (confirmDiscard) keepEditingRef.current?.focus();
@@ -1418,6 +1427,7 @@ function Form({
   }
 
   function handleStatusChange(newStatus: ShiftStatus) {
+    if (hasPaymentHistory) return;
     if (newStatus === "realizado" && status !== "realizado" && !showPlaceForm &&
         valor.trim() === "" && currentPlace?.valor_padrao != null) {
       setValue({ valor: String(currentPlace.valor_padrao), source: "local" });
@@ -1653,11 +1663,13 @@ function Form({
               </div>
             )}
             {showPlaceForm && (
-              <InlinePlaceForm
-                onCreated={handlePlaceCreated}
-                onSubmitReady={(submit) => { submitPendingPlaceRef.current = submit; }}
-                onCancel={places.length > 0 ? () => setAddingPlace(false) : undefined}
-              />
+              <div onChangeCapture={() => setFirstPlaceEdited(true)}>
+                <InlinePlaceForm
+                  onCreated={handlePlaceCreated}
+                  onSubmitReady={(submit) => { submitPendingPlaceRef.current = submit; }}
+                  onCancel={places.length > 0 ? () => setAddingPlace(false) : undefined}
+                />
+              </div>
             )}
           </div>
 
@@ -1847,8 +1859,10 @@ function Form({
             <div
               role="radiogroup"
               aria-label="Situação do plantão"
-              className="grid grid-cols-3 gap-2"
+              aria-disabled={hasPaymentHistory}
+              className="grid grid-cols-3 gap-2 [&_button:disabled]:cursor-not-allowed [&_button:disabled]:opacity-50"
               onKeyDown={(e) => {
+                if (hasPaymentHistory) return;
                 if (e.key === "ArrowRight" || e.key === "ArrowDown") {
                   e.preventDefault();
                   const options: ShiftStatus[] = ["agendado", "realizado", "cancelado"];
@@ -1871,6 +1885,7 @@ function Form({
               <button
                 type="button"
                 role="radio"
+                disabled={hasPaymentHistory}
                 aria-checked={status === "agendado"}
                 tabIndex={status === "agendado" ? 0 : -1}
                 onClick={() => handleStatusChange("agendado")}
@@ -1905,6 +1920,7 @@ function Form({
               <button
                 type="button"
                 role="radio"
+                disabled={hasPaymentHistory}
                 aria-checked={status === "cancelado"}
                 tabIndex={status === "cancelado" ? 0 : -1}
                 onClick={() => handleStatusChange("cancelado")}
@@ -1922,7 +1938,9 @@ function Form({
 
             <div className="rounded-lg bg-muted/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
               {status === "agendado" && "O plantão ainda vai acontecer conforme o planejamento."}
-              {status === "realizado" && "O plantão aconteceu e gera previsão de repasse financeiro."}
+              {status === "realizado" && (hasPaymentHistory
+                ? "Este plantão tem histórico de pagamentos. Mesmo após um estorno, ele deve continuar como realizado e não pode ser excluído."
+                : "O plantão aconteceu e gera previsão de repasse financeiro.")}
               {status === "cancelado" && "O plantão não aconteceu e não gerará previsão de repasse financeiro."}
             </div>
           </div>
@@ -2082,7 +2100,7 @@ function Form({
           </div>
         )}
 
-        {shift && (
+        {shift && !hasPaymentHistory && (
           <div className="mt-5 flex">
             <Button
               type="button"

@@ -30,7 +30,8 @@ import { canCreateShift, useSubscription } from "@/lib/subscription";
 import { useIsTwa } from "@/lib/twa/use-is-twa";
 import { listContacts, type Contact } from "@/lib/contacts";
 import { ShiftHandoffCard } from "@/components/shifts/shift-handoff-card";
-import { HANDOFF_KIND_SHORT, isPendingHandoff } from "@/lib/shifts/handoff";
+import { useValuesHidden } from "@/components/privacy/hide-values-toggle";
+import { canRepassShift, HANDOFF_KIND_SHORT, isPendingHandoff } from "@/lib/shifts/handoff";
 import {
   getShiftHandoff,
   removeShiftHandoff,
@@ -66,6 +67,7 @@ type Detail = {
 };
 
 export default function ShiftDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const valuesHidden = useValuesHidden();
   const [detail, setDetail] = useState<Detail | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [id, setId] = useState("");
@@ -130,6 +132,10 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
   }, [state, id, paymentId]);
 
   async function cancelPaymentAction(payment: Payment) {
+    if (valuesHidden) {
+      setMessage("Mostre os valores pelo ícone de olho para conferir o pagamento antes de cancelar.");
+      return;
+    }
     if (!confirm(`Deseja cancelar o pagamento de ${brl.format(Number(payment.valor))}?`)) return;
     setBusy(payment.id);
     setMessage("");
@@ -195,10 +201,7 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
 
   async function cancelShiftAction() {
     if (!detail) return;
-    if (detail.payments.some((p) => p.status === "registrado")) {
-      setMessage("Não é possível cancelar um plantão com pagamentos registrados. Cancele os pagamentos primeiro.");
-      return;
-    }
+    if (detail.payments.length > 0) return;
     if (!confirm("Tem certeza que deseja cancelar este plantão?")) return;
     setBusy("cancel_shift");
     setMessage("");
@@ -236,10 +239,8 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
     if (!detail) return;
     setMessage("");
     setNotice("");
-    const hasActivePayments = detail.payments.some((p) => p.status === "registrado");
-    if (input.kind === "repassado" && hasActivePayments) {
-      throw new Error("Não é possível repassar um plantão que já tem pagamento registrado. Cancele o pagamento primeiro.");
-    }
+    const repass = canRepassShift(detail.payments.length > 0);
+    if (input.kind === "repassado" && !repass.ok) throw new Error(repass.error);
     // Se repassou a colega e o plantão ainda está ativo, cancela primeiro via RPC atômica
     // para manter 100% da integridade financeira antes de gravar o histórico do repasse.
     if (input.kind === "repassado" && detail.shift.status !== "cancelado") {
@@ -411,7 +412,12 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
                 <span>{busy === "confirm_shift" ? "Confirmando..." : "Confirmar plantão realizado"}</span>
               </Button>
             )}
-            {shift.status !== "cancelado" && (
+            {shift.status !== "cancelado" && detail.payments.length > 0 && (
+              <p className="w-full text-sm text-muted-foreground">
+                Este plantão tem histórico de pagamentos. Mesmo após um estorno, ele não pode ser cancelado ou excluído.
+              </p>
+            )}
+            {shift.status !== "cancelado" && detail.payments.length === 0 && (
               <Button
                 variant="ghost"
                 size="default"
@@ -490,7 +496,7 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
       <ShiftHandoffCard
         shift={shift}
         placeName={detail.place}
-        hasActivePayments={detail.payments.some((p) => p.status === "registrado")}
+        hasPaymentHistory={detail.payments.length > 0}
         handoff={detail.handoff}
         contacts={detail.contacts}
         onContactCreated={(contact) =>
@@ -615,7 +621,7 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
                         variant="ghost"
                         disabled={busy === p.id}
                         onClick={() => void cancelPaymentAction(p)}
-                        aria-label={`Cancelar pagamento de ${brl.format(Number(p.valor))}`}
+                        aria-label={valuesHidden ? "Cancelar pagamento" : `Cancelar pagamento de ${brl.format(Number(p.valor))}`}
                         className="min-h-[44px] text-destructive hover:bg-destructive/10 hover:text-destructive"
                       >
                         {busy === p.id ? "Cancelando..." : "Cancelar pagamento"}

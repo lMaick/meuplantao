@@ -42,7 +42,7 @@ const KIND_OPTIONS: readonly HandoffKind[] = ["repassado", "assumido", "troca"];
 export function ShiftHandoffCard({
   shift,
   placeName,
-  hasActivePayments,
+  hasPaymentHistory,
   handoff,
   contacts,
   onContactCreated,
@@ -53,7 +53,7 @@ export function ShiftHandoffCard({
 }: {
   shift: Shift;
   placeName: string;
-  hasActivePayments: boolean;
+  hasPaymentHistory: boolean;
   handoff: ShiftHandoff | null;
   contacts: readonly Contact[];
   onContactCreated: (contact: Contact) => void;
@@ -260,7 +260,7 @@ export function ShiftHandoffCard({
         <HandoffEditorModal
           shift={shift}
           placeName={placeName}
-          hasActivePayments={hasActivePayments}
+          hasPaymentHistory={hasPaymentHistory}
           initialHandoff={handoff}
           contacts={contacts}
           onContactCreated={onContactCreated}
@@ -278,7 +278,7 @@ export function ShiftHandoffCard({
 function HandoffEditorModal({
   shift,
   placeName,
-  hasActivePayments,
+  hasPaymentHistory,
   initialHandoff,
   contacts,
   onContactCreated,
@@ -287,7 +287,7 @@ function HandoffEditorModal({
 }: {
   shift: Shift;
   placeName: string;
-  hasActivePayments: boolean;
+  hasPaymentHistory: boolean;
   initialHandoff: ShiftHandoff | null;
   contacts: readonly Contact[];
   onContactCreated: (contact: Contact) => void;
@@ -298,7 +298,7 @@ function HandoffEditorModal({
   const dialogRef = useRef<HTMLDivElement>(null);
 
   const [kind, setKind] = useState<HandoffKind>(
-    initialHandoff?.kind ?? (hasActivePayments ? "assumido" : "troca"),
+    initialHandoff?.kind ?? (hasPaymentHistory ? "assumido" : "troca"),
   );
   const [contactId, setContactId] = useState<string>(initialHandoff?.contact_id ?? "");
   const [colleagueName, setColleagueName] = useState<string>(initialHandoff?.colleague_name ?? "");
@@ -363,7 +363,7 @@ function HandoffEditorModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [safeClose]);
 
-  const repassCheck = canRepassShift(hasActivePayments);
+  const repassCheck = canRepassShift(hasPaymentHistory);
   const repassBlocked = kind === "repassado" && !repassCheck.ok;
 
   const previewMsg = useMemo(() => {

@@ -5,6 +5,7 @@ import {
   ALL_PLACES,
   ALL_PERIODS,
   byDueDate,
+  byOpenBalanceAndDueDate,
   receivedInPeriod,
   currentMonthValue,
   formatPeriodLabel,
@@ -141,4 +142,14 @@ test("recebido detalha parcelas por pagamento, mesmo quando o plantão é de out
 test("a vencer ordena pela previsão mais próxima, não pelo último plantão", () => {
   const rows = ["2027-01-24", "2027-01-10", "2027-01-30"].map((data_prevista) => ({ obligation: { data_prevista } }));
   assert.deepEqual(rows.sort(byDueDate).map((r) => r.obligation.data_prevista), ["2027-01-10", "2027-01-24", "2027-01-30"]);
+});
+
+test("Todos prioriza saldos abertos por vencimento e mantém a ordem entre quitados", () => {
+  const rows = [
+    { balance: 0, obligation: { data_prevista: "2027-01-15" } },
+    { balance: 200, obligation: { data_prevista: "2027-01-20" } },
+    { balance: 0, obligation: { data_prevista: "2027-01-05" } },
+    { balance: 50, obligation: { data_prevista: "2027-01-10" } },
+  ];
+  assert.deepEqual([...rows].sort(byOpenBalanceAndDueDate), [rows[3], rows[1], rows[0], rows[2]]);
 });

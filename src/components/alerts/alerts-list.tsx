@@ -8,6 +8,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { CardSkeleton } from "@/components/ui/skeletons";
 import { listAlerts, type Alert } from "@/lib/alerts";
 
+const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
 export function AlertsList() {
   const [alerts, setAlerts] = useState<Alert[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -86,8 +88,12 @@ export function AlertsList() {
                     {isAtraso ? "Recebimento em atraso" : "Próximo plantão"}
                   </Badge>
                 </div>
-                <h2 className="text-base font-semibold text-foreground truncate">{alert.title}</h2>
-                <p className="text-sm text-muted-foreground leading-relaxed">{alert.description}</p>
+                <h2 className="[overflow-wrap:anywhere] text-base font-semibold text-foreground">{isAtraso ? alert.placeName : alert.title}</h2>
+                <p className="text-sm text-muted-foreground leading-relaxed [overflow-wrap:anywhere]">
+                  {alert.balance !== undefined ? (
+                    <>Saldo pendente <span className="valor-sensivel inline-block">{money.format(alert.balance)}</span></>
+                  ) : alert.description}
+                </p>
               </div>
             </div>
 

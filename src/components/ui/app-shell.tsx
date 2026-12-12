@@ -196,7 +196,8 @@ function AppShellInner({ children }: { children: ReactNode }) {
       setPaywallOpen(true);
       return;
     }
-    router.push("/calendario?novo=1");
+    if (pathname === "/calendario") router.replace("/calendario?novo=1", { scroll: false });
+    else router.push("/calendario?novo=1");
   };
 
   // Close drawer on Escape key and prevent background scroll when open
@@ -254,6 +255,8 @@ function AppShellInner({ children }: { children: ReactNode }) {
         <nav className="flex flex-1 flex-col gap-1.5 min-h-0" aria-label="Navegação principal">
           <Link
             href="/calendario?novo=1"
+            replace={pathname === "/calendario"}
+            scroll={pathname !== "/calendario"}
             onClick={handleNewShift}
             data-tour="nav-novo"
             aria-label={blocked ? (isTwa ? "Novo plantão (modo leitura)" : "Novo plantão (assinatura necessária)") : "Cadastrar novo plantão"}
@@ -423,6 +426,8 @@ function AppShellInner({ children }: { children: ReactNode }) {
               <Link
                 key="novo"
                 href="/calendario?novo=1"
+                replace={pathname === "/calendario"}
+                scroll={pathname !== "/calendario"}
                 onClick={handleNewShift}
                 data-tour="nav-novo"
                 aria-label={blocked ? (isTwa ? "Novo plantão (modo leitura)" : "Novo plantão (assinatura necessária)") : "Cadastrar novo plantão"}

@@ -83,7 +83,7 @@ export function AuthForm({ mode, next = "/dashboard", authOrigin }: { mode: Mode
           {mode === "login" && (
             <Link
               href="/esqueci-senha"
-              className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-4"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-xs text-muted-foreground hover:text-foreground underline underline-offset-4"
             >
               Esqueceu a senha?
             </Link>

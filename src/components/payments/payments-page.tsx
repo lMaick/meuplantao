@@ -42,7 +42,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PaymentsSkeleton } from "@/components/ui/skeletons";
 import { buildExtratoCsv, downloadExtratoCsv, extratoFilename, type ExtratoRow } from "@/lib/exports/extrato-csv";
 import { FinanceFilters } from "@/components/finance/finance-filters";
-import { ALL_PERIODS, ALL_PLACES, byDueDate, formatPeriodLabel, isMonthValue, matchesPeriod, matchesPlace, receivedInPeriod, receivedLabel } from "@/lib/finance-filters";
+import { ALL_PERIODS, ALL_PLACES, byDueDate, byOpenBalanceAndDueDate, formatPeriodLabel, isMonthValue, matchesPeriod, matchesPlace, receivedInPeriod, receivedLabel } from "@/lib/finance-filters";
 import { useFocusTrap } from "@/lib/accessibility/use-focus-trap";
 import { useBackGuard } from "@/lib/shifts/use-back-guard";
 import { useValuesHidden } from "@/components/privacy/hide-values-toggle";
@@ -246,7 +246,7 @@ export default function PaymentsPage() {
   }, [contacts, obligations, places, shifts, period, placeId, byForecast]);
 
   const visible = useMemo(() => {
-    if (filter === "todos") return rows;
+    if (filter === "todos") return [...rows].sort(byOpenBalanceAndDueDate);
     if (filter === "pagos") return rows.filter(({ balance }) => balance === 0);
     return rows
       .filter(({ balance, isOverdue }) => balance > 0 && isOverdue === (filter === "atrasados"))

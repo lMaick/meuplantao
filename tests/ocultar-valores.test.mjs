@@ -82,6 +82,7 @@ test("o botão fica no topo do celular (antes do diamante) e no menu lateral do 
 });
 
 const marked = [
+  "src/components/alerts/alerts-list.tsx",
   "src/components/dashboard/dashboard-alerts.tsx",
   "src/components/payments/payments-page.tsx",
   "src/app/historico/history-view.tsx",

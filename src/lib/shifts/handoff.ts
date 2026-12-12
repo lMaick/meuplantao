@@ -116,15 +116,15 @@ export function validateHandoffInput(
 
 /**
  * Trava de integridade financeira: repassar um plantão o cancela na Agenda,
- * então NUNCA pode acontecer se já houver pagamento registrado.
+ * portanto o histórico de pagamentos bloqueia a ação mesmo após estornos.
  */
 export function canRepassShift(
-  hasActivePayments: boolean,
+  hasPaymentHistory: boolean,
 ): { ok: true } | { ok: false; error: string } {
-  if (hasActivePayments) {
+  if (hasPaymentHistory) {
     return {
       ok: false,
-      error: "Não é possível repassar um plantão que já tem pagamento registrado. Cancele o pagamento primeiro.",
+      error: "Não é possível repassar um plantão que já teve pagamento registrado, mesmo após o estorno.",
     };
   }
   return { ok: true };

@@ -409,7 +409,7 @@ export function Dashboard() {
               <div className="flex items-center justify-between gap-2">
                 <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
                   <Icon className={cn("size-4 shrink-0", iconToneClasses[tone])} aria-hidden="true" />
-                  <span className="truncate">{label}</span>
+                  <span className="leading-snug">{label}</span>
                 </span>
                 <ChevronRight
                   className="size-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-primary"
@@ -418,7 +418,7 @@ export function Dashboard() {
               </div>
               <span
                 className={cn(
-                  "mt-3 min-w-0 truncate text-xl font-bold tracking-tight tabular-nums sm:text-2xl",
+                  "mt-3 min-w-0 [overflow-wrap:anywhere] text-xl font-bold tracking-tight tabular-nums sm:text-2xl",
                   isMoney && "valor-sensivel",
                   tone === "danger" ? "text-destructive" : "text-foreground"
                 )}

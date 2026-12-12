@@ -62,7 +62,7 @@ export function ProfilePhotoPicker() {
           </Button>
           {photo && (
             <Button type="button" variant="ghost" className="min-h-[44px] text-muted-foreground" onClick={() => saveProfilePhoto(null)}>
-              Tirar foto
+              Remover foto
             </Button>
           )}
         </div>

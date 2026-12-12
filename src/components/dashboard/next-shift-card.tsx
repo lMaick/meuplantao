@@ -100,14 +100,14 @@ export function NextShiftCard({
         <span className="sr-only">, {dateLabel}</span>
       </p>
 
-      <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-white/15 pt-3.5 sm:max-w-lg">
+      <dl className="mt-4 grid grid-cols-[1fr_1fr_1.6fr] gap-2 sm:grid-cols-3 sm:gap-3 border-t border-white/15 pt-3.5 sm:max-w-lg">
         {facts.map(({ label, value: factValue, sensitive }) => (
           <div key={label} className="min-w-0">
             <dt className="truncate text-[0.7rem] font-medium text-white/75">{label}</dt>
             <dd
               className={
                 sensitive
-                  ? "valor-sensivel mt-0.5 truncate text-base font-bold tabular-nums tracking-tight"
+                  ? "valor-sensivel mt-0.5 [overflow-wrap:anywhere] text-base font-bold tabular-nums tracking-tight"
                   : "mt-0.5 truncate text-base font-bold tabular-nums tracking-tight"
               }
             >
