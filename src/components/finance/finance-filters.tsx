@@ -8,13 +8,14 @@ import { Input, Select } from "@/components/ui/primitives";
 
 type Props = {
   period: string;
+  periodLabel?: string;
   placeId: string;
   places: Place[];
   onPeriodChange: (next: string) => void;
   onPlaceChange: (next: string) => void;
 };
 
-export function FinanceFilters({ period, placeId, places, onPeriodChange, onPlaceChange }: Props) {
+export function FinanceFilters({ period, periodLabel = "Período", placeId, places, onPeriodChange, onPlaceChange }: Props) {
   const showingAll = period === ALL_PERIODS;
   return (
     <section
@@ -26,7 +27,7 @@ export function FinanceFilters({ period, placeId, places, onPeriodChange, onPlac
         <div className="grid flex-1 gap-1.5 text-sm font-medium">
           <label htmlFor="finance-period" className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
             <Calendar className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            <span>Período</span>
+            <span>{periodLabel}</span>
           </label>
           <div className="flex flex-wrap items-center gap-2">
             <Input

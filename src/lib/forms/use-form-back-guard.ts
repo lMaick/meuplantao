@@ -1,15 +1,13 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import { useBackGuard } from "@/lib/shifts/use-back-guard";
+import { useCallback, useEffect, useState } from "react";
+import { useBackGuard, watchDraftClose } from "@/lib/shifts/use-back-guard";
 
 /**
- * Botão/gesto "voltar" do Android com um formulário aberto (modal de local,
- * contato, pagamento): em vez de sair da tela e perder o que foi digitado,
+ * Voltar com o formulário de plantão, local ou contato aberto:
  * - sem alterações: só fecha o formulário e continua na tela;
  * - com alterações: pede confirmação ("Continuar editando" / "Descartar").
- *
- * Mesmo comportamento do cadastro de plantão (`useBackGuard`).
+ * - com aviso aberto: volta à edição, preservando os campos.
  */
 export function useFormBackGuard({
   open,
@@ -31,11 +29,27 @@ export function useFormBackGuard({
     if (confirmDiscard) setConfirmDiscard(false);
   }
 
-  useBackGuard(open, () => {
-    if (busy) return;
-    if (dirty) setConfirmDiscard(true);
-    else onClose();
-  });
+  // No Android compatível, o Voltar do sistema chega antes do popstate.
+  // A entrada normal de histórico continua disponível para os demais navegadores.
+  useEffect(() => {
+    if (!open || !dirty || busy || confirmDiscard) return;
+    return watchDraftClose(window, () => setConfirmDiscard(true));
+  }, [open, dirty, busy, confirmDiscard]);
+
+  function requestClose(): "keep-open" | void {
+    if (confirmDiscard) {
+      setConfirmDiscard(false);
+      return "keep-open";
+    }
+    if (busy) return "keep-open";
+    if (dirty) {
+      setConfirmDiscard(true);
+      return "keep-open";
+    }
+    onClose();
+  }
+
+  useBackGuard(open, requestClose);
 
   const keepEditing = useCallback(() => setConfirmDiscard(false), []);
   const discard = useCallback(() => {
@@ -43,7 +57,7 @@ export function useFormBackGuard({
     onClose();
   }, [onClose]);
 
-  return { confirmDiscard: open && confirmDiscard, keepEditing, discard };
+  return { confirmDiscard: open && confirmDiscard, keepEditing, discard, requestClose };
 }
 
 export { isFormDirty } from "./form-dirty";

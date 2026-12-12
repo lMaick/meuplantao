@@ -36,15 +36,20 @@ test("sem pontos facultativos, Carnaval e Corpus Christi saem; nacionais ficam",
   assert.deepEqual(getHolidays(2026, { uf: "ZZ" }), getHolidays(2026), "estado desconhecido não muda nada");
 });
 
-test("boas-vindas: nome e foto, feriados e tema antes de 'como funciona'", () => {
+test("boas-vindas: primeira tela leva ao cadastro e 'Ver como funciona' com personalização opcional", () => {
   const flow = read("src/components/tour/welcome-flow.tsx");
-  assert.match(flow, /const TOTAL = 6;/);
+  assert.ok(flow.includes("Cadastrar primeiro plantão"));
+  assert.ok(flow.includes("Ver como funciona"));
+  assert.match(flow, /step === "intro"[\s\S]*Cadastrar primeiro plantão[\s\S]*Ver como funciona/);
   for (const piece of ["Como podemos te chamar?", "<ProfilePhotoPicker />", "Feriados na sua agenda", "<HolidayPrefsFields />", "Escolha o tema", "<ThemeToggle />"]) {
     assert.ok(flow.includes(piece), piece);
   }
   // O nome só vai para a conta pelo helper do perfil; nada de cookie.
   assert.match(flow, /useSaveNickname\(\)/);
   assert.doesNotMatch(flow, /document\.cookie|fetch\(/);
+  const guide = read("src/components/tour/dashboard-guide.tsx");
+  assert.match(guide, /router\.push\("\/calendario\?novo=1"\)/);
+  assert.match(guide, /onCreateFirstShift=\{handleCreateFirstShift\}/);
 });
 
 test("foto fica só no aparelho: nada de servidor", () => {

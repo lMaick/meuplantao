@@ -32,33 +32,31 @@ const HOW_IT_WORKS: { icon: LucideIcon; title: string; body: string }[] = [
   },
 ];
 
-/** Passos: 0 boas-vindas, 1 nome e foto, 2 feriados, 3 tema, 4 como funciona, 5 tudo pronto. */
-const TOTAL = 6;
-const STEP_PERSONAL = 1;
-const STEP_HOLIDAYS = 2;
-const STEP_THEME = 3;
-const STEP_HOW = 4;
-const STEP_DONE = 5;
+/** Etapas: início direto (cadastrar ou ver como funciona) e personalização opcional depois. */
+type WelcomeStep = "intro" | "how" | "personal" | "holidays" | "theme" | "done";
+
+const PERSONAL_STEPS: readonly WelcomeStep[] = ["personal", "holidays", "theme", "done"];
 
 /**
- * Boas-vindas para quem acabou de criar a conta, com personalização opcional
- * (nome, foto, feriados e tema), tudo dá para mudar depois em Perfil e
- * Configurações.
+ * Boas-vindas para quem acabou de criar a conta: leva direto para o primeiro
+ * plantão ou para "Como funciona", mantendo dicas e personalização opcionais
+ * (nome, foto, feriados e tema também ficam disponíveis em Perfil e Configurações).
  * `onDone(true)` = a pessoa quer ver as dicas da tela; `onDone(false)` = pulou.
  */
-export function WelcomeFlow({ onDone }: { onDone: (showTips: boolean) => void }) {
-  const [step, setStep] = useState(0);
+export function WelcomeFlow({
+  onDone,
+  onCreateFirstShift,
+}: {
+  onDone: (showTips: boolean) => void;
+  onCreateFirstShift?: () => void;
+}) {
+  const [step, setStep] = useState<WelcomeStep>("intro");
   const [nickname, setNickname] = useState("");
   const saveNickname = useSaveNickname();
   const nicknameId = useId();
-
-  function next() {
-    // O nome vai para a conta em segundo plano; se falhar, dá para pôr depois em Perfil.
-    if (step === STEP_PERSONAL && normalizeNickname(nickname)) void saveNickname(nickname);
-    setStep(step + 1);
-  }
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
+
   useFocusTrap(true, panelRef);
   // O foco começa no painel (não no "Pular"), para o leitor de tela anunciar o título.
   useEffect(() => {
@@ -81,6 +79,33 @@ export function WelcomeFlow({ onDone }: { onDone: (showTips: boolean) => void })
     };
   }, [onDone]);
 
+  function startFirstShift() {
+    if (onCreateFirstShift) {
+      onCreateFirstShift();
+      return;
+    }
+    onDone(false);
+  }
+
+  function nextPersonal() {
+    // O nome vai para a conta em segundo plano; se falhar, dá para pôr depois em Perfil.
+    if (step === "personal" && normalizeNickname(nickname)) void saveNickname(nickname);
+    const currentIdx = PERSONAL_STEPS.indexOf(step);
+    if (currentIdx >= 0 && currentIdx < PERSONAL_STEPS.length - 1) {
+      setStep(PERSONAL_STEPS[currentIdx + 1]);
+    }
+  }
+
+  function backPersonal() {
+    const currentIdx = PERSONAL_STEPS.indexOf(step);
+    if (currentIdx <= 0) setStep("intro");
+    else setStep(PERSONAL_STEPS[currentIdx - 1]);
+  }
+
+  const isPersonalization = PERSONAL_STEPS.includes(step);
+  const dotSteps: readonly WelcomeStep[] = isPersonalization ? PERSONAL_STEPS : ["intro", "how"];
+  const dotIndex = dotSteps.indexOf(step);
+
   return createPortal(
     <div className="motion-overlay-in fixed inset-0 z-[60] flex items-end justify-center bg-black/50 backdrop-blur-xs sm:items-center sm:p-4">
       <div
@@ -93,20 +118,20 @@ export function WelcomeFlow({ onDone }: { onDone: (showTips: boolean) => void })
       >
         <div className="flex items-center justify-between">
           <div className="flex gap-1.5" aria-hidden="true">
-            {Array.from({ length: TOTAL }, (_, dot) => (
+            {dotSteps.map((dotStep, idx) => (
               <span
-                key={dot}
+                key={dotStep}
                 className={cn(
                   "h-1.5 rounded-full transition-all duration-200",
-                  dot === step ? "w-6 bg-primary" : "w-1.5 bg-muted-foreground/30"
+                  idx === dotIndex ? "w-6 bg-primary" : "w-1.5 bg-muted-foreground/30"
                 )}
               />
             ))}
           </div>
           <span className="sr-only">
-            Passo {step + 1} de {TOTAL}
+            Passo {dotIndex + 1} de {dotSteps.length}
           </span>
-          {step < TOTAL - 1 && (
+          {step !== "done" && (
             <Button type="button" variant="ghost" className="min-h-[44px] px-3 text-muted-foreground" onClick={() => onDone(false)}>
               Pular
             </Button>
@@ -114,7 +139,7 @@ export function WelcomeFlow({ onDone }: { onDone: (showTips: boolean) => void })
         </div>
 
         <div key={step} className="motion-tour-in mt-4" aria-live="polite">
-          {step === 0 && (
+          {step === "intro" && (
             <div className="text-center">
               <span className="mx-auto grid size-20 place-items-center overflow-hidden rounded-3xl bg-white shadow-lg shadow-emerald-500/20 ring-1 ring-border/60">
                 <Image src="/brand/meuplantao-simbolo-oficial.png" alt="" width={64} height={64} className="size-16 object-contain" />
@@ -128,64 +153,7 @@ export function WelcomeFlow({ onDone }: { onDone: (showTips: boolean) => void })
             </div>
           )}
 
-          {step === STEP_PERSONAL && (
-            <div>
-              <h2 id={titleId} className="text-xl font-extrabold tracking-tight text-foreground">
-                Como podemos te chamar?
-              </h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                Seu nome aparece na saudação do topo. Se preferir, pode pular.
-              </p>
-              <label htmlFor={nicknameId} className="sr-only">
-                Seu nome
-              </label>
-              <Input
-                id={nicknameId}
-                value={nickname}
-                maxLength={NICKNAME_MAX}
-                autoComplete="given-name"
-                placeholder="Seu nome"
-                className="mt-4 h-12 min-h-[44px] w-full text-base"
-                onChange={(event) => setNickname(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    next();
-                  }
-                }}
-              />
-              <p className="mt-5 text-sm font-semibold text-foreground">Sua foto (opcional)</p>
-              <div className="mt-2">
-                <ProfilePhotoPicker />
-              </div>
-            </div>
-          )}
-
-          {step === STEP_HOLIDAYS && (
-            <div>
-              <h2 id={titleId} className="text-xl font-extrabold tracking-tight text-foreground">
-                Feriados na sua agenda
-              </h2>
-              <p className="mt-1.5 mb-4 text-sm leading-relaxed text-muted-foreground">
-                Plantão em feriado costuma valer mais. Escolha quais feriados marcar no calendário.
-              </p>
-              <HolidayPrefsFields />
-            </div>
-          )}
-
-          {step === STEP_THEME && (
-            <div>
-              <h2 id={titleId} className="text-xl font-extrabold tracking-tight text-foreground">
-                Escolha o tema
-              </h2>
-              <p className="mt-1.5 mb-4 text-sm leading-relaxed text-muted-foreground">
-                Toque para experimentar: a tela muda na hora. Dá para trocar quando quiser em Configurações.
-              </p>
-              <ThemeToggle />
-            </div>
-          )}
-
-          {step === STEP_HOW && (
+          {step === "how" && (
             <div>
               <h2 id={titleId} className="text-xl font-extrabold tracking-tight text-foreground">
                 Como funciona
@@ -208,7 +176,64 @@ export function WelcomeFlow({ onDone }: { onDone: (showTips: boolean) => void })
             </div>
           )}
 
-          {step === STEP_DONE && (
+          {step === "personal" && (
+            <div>
+              <h2 id={titleId} className="text-xl font-extrabold tracking-tight text-foreground">
+                Como podemos te chamar?
+              </h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                Seu nome aparece na saudação do topo. Se preferir, pode pular.
+              </p>
+              <label htmlFor={nicknameId} className="sr-only">
+                Seu nome
+              </label>
+              <Input
+                id={nicknameId}
+                value={nickname}
+                maxLength={NICKNAME_MAX}
+                autoComplete="given-name"
+                placeholder="Seu nome"
+                className="mt-4 h-12 min-h-[44px] w-full text-base"
+                onChange={(event) => setNickname(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    nextPersonal();
+                  }
+                }}
+              />
+              <p className="mt-5 text-sm font-semibold text-foreground">Sua foto (opcional)</p>
+              <div className="mt-2">
+                <ProfilePhotoPicker />
+              </div>
+            </div>
+          )}
+
+          {step === "holidays" && (
+            <div>
+              <h2 id={titleId} className="text-xl font-extrabold tracking-tight text-foreground">
+                Feriados na sua agenda
+              </h2>
+              <p className="mt-1.5 mb-4 text-sm leading-relaxed text-muted-foreground">
+                Plantão em feriado costuma valer mais. Escolha quais feriados marcar no calendário.
+              </p>
+              <HolidayPrefsFields />
+            </div>
+          )}
+
+          {step === "theme" && (
+            <div>
+              <h2 id={titleId} className="text-xl font-extrabold tracking-tight text-foreground">
+                Escolha o tema
+              </h2>
+              <p className="mt-1.5 mb-4 text-sm leading-relaxed text-muted-foreground">
+                Toque para experimentar: a tela muda na hora. Dá para trocar quando quiser em Configurações.
+              </p>
+              <ThemeToggle />
+            </div>
+          )}
+
+          {step === "done" && (
             <div className="text-center">
               <span className="mx-auto grid size-16 place-items-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/20">
                 <CircleCheckBig className="size-8" aria-hidden="true" />
@@ -217,27 +242,88 @@ export function WelcomeFlow({ onDone }: { onDone: (showTips: boolean) => void })
                 Tudo pronto
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Quer ver onde fica cada coisa? Leva menos de um minuto, e dá para rever depois em Configurações.
+                Você já pode cadastrar seu primeiro plantão ou ver onde fica cada coisa em menos de um minuto.
               </p>
             </div>
           )}
         </div>
 
         <div className="mt-6 grid gap-2">
-          {step < TOTAL - 1 ? (
-            <div className="flex gap-2">
-              {step > 0 && (
-                <Button type="button" variant="outline" className="min-h-[48px] flex-1" onClick={() => setStep(step - 1)}>
+          {step === "intro" && (
+            <>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button type="button" className="min-h-[48px] flex-1" onClick={startFirstShift}>
+                  <CalendarPlus className="mr-2 size-4" aria-hidden="true" />
+                  Cadastrar primeiro plantão
+                </Button>
+                <Button type="button" variant="outline" className="min-h-[48px] flex-1" onClick={() => setStep("how")}>
+                  Ver como funciona
+                </Button>
+              </div>
+              <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="min-h-[44px] px-3 text-xs font-medium text-muted-foreground"
+                  onClick={() => setStep("personal")}
+                >
+                  Personalizar nome, feriados e tema
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="min-h-[44px] px-3 text-xs font-medium text-muted-foreground"
+                  onClick={() => onDone(true)}
+                >
+                  Ver as dicas da tela
+                </Button>
+              </div>
+            </>
+          )}
+
+          {step === "how" && (
+            <>
+              <Button type="button" className="min-h-[48px]" onClick={startFirstShift}>
+                <CalendarPlus className="mr-2 size-4" aria-hidden="true" />
+                Cadastrar primeiro plantão
+              </Button>
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" className="min-h-[44px] flex-1" onClick={() => setStep("intro")}>
                   Voltar
                 </Button>
-              )}
-              <Button type="button" className="min-h-[48px] flex-[2]" onClick={next}>
+                <Button type="button" variant="outline" className="min-h-[44px] flex-1" onClick={() => onDone(true)}>
+                  Ver as dicas
+                </Button>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                className="min-h-[44px] text-xs font-medium text-muted-foreground"
+                onClick={() => setStep("personal")}
+              >
+                Personalizar nome, feriados e tema (opcional)
+              </Button>
+            </>
+          )}
+
+          {isPersonalization && step !== "done" && (
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" className="min-h-[48px] flex-1" onClick={backPersonal}>
+                Voltar
+              </Button>
+              <Button type="button" className="min-h-[48px] flex-[2]" onClick={nextPersonal}>
                 Continuar
               </Button>
             </div>
-          ) : (
+          )}
+
+          {step === "done" && (
             <>
-              <Button type="button" className="min-h-[48px]" onClick={() => onDone(true)}>
+              <Button type="button" className="min-h-[48px]" onClick={startFirstShift}>
+                <CalendarPlus className="mr-2 size-4" aria-hidden="true" />
+                Cadastrar primeiro plantão
+              </Button>
+              <Button type="button" variant="outline" className="min-h-[44px]" onClick={() => onDone(true)}>
                 Ver as dicas
               </Button>
               <Button type="button" variant="ghost" className="min-h-[44px] text-muted-foreground" onClick={() => onDone(false)}>

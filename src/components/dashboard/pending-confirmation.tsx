@@ -21,13 +21,14 @@ const dateFormat = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "sh
 type Props = {
   shifts: Shift[];
   places: Place[];
-  /** "Hoje" no fuso da aplicação (America/Bahia), definido pelo chamador. */
+  /** "Hoje" e "agora" no fuso da aplicação (America/Bahia), definidos pelo chamador. */
   todayIso: string;
+  nowHHMM?: string;
   /** Chamado com o plantão salvo pelo RPC, para o dashboard atualizar totais. */
   onSaved: (saved: Shift) => void;
 };
 
-export function PendingConfirmation({ shifts, places, todayIso, onSaved }: Props) {
+export function PendingConfirmation({ shifts, places, todayIso, nowHHMM, onSaved }: Props) {
   const router = useRouter();
   const isTwa = useIsTwa();
   const { trial } = useSubscription();
@@ -36,7 +37,10 @@ export function PendingConfirmation({ shifts, places, todayIso, onSaved }: Props
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const pending = useMemo(() => listPendingConfirmations(shifts, todayIso), [shifts, todayIso]);
+  const pending = useMemo(
+    () => listPendingConfirmations(shifts, todayIso, nowHHMM),
+    [shifts, todayIso, nowHHMM]
+  );
   const placesById = useMemo(() => new Map(places.map((place) => [place.id, place])), [places]);
 
   if (pending.length === 0) return null;
@@ -137,19 +141,24 @@ export function PendingConfirmation({ shifts, places, todayIso, onSaved }: Props
 
   return (
     <section aria-labelledby="pending-confirmation-title" className="motion-safe:animate-[success-in_220ms_cubic-bezier(0.16,1,0.3,1)]">
-      <Card className="border-amber-500/30 bg-amber-500/5 p-4 shadow-xs sm:p-5">
-        <div className="mb-3 flex items-start gap-3">
-          <div className="rounded-lg bg-amber-500/15 p-1.5 text-amber-800 dark:text-amber-300">
-            <CalendarCheck className="size-5" />
+      <Card className="border-warning/40 bg-warning/10 p-4 shadow-xs sm:p-5">
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <div className="shrink-0 rounded-lg bg-warning/20 p-1.5 text-amber-900 dark:text-amber-200">
+              <CalendarCheck className="size-5" />
+            </div>
+            <div className="min-w-0">
+              <h2 id="pending-confirmation-title" className="font-bold tracking-tight text-foreground">
+                {pending.length === 1 ? "Você fez este plantão?" : "Você fez estes plantões?"}
+              </h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Confirme só os plantões que você fez. O valor deles entra em A receber.
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h2 id="pending-confirmation-title" className="font-bold tracking-tight text-foreground">
-              Esses plantões aconteceram?
-            </h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              Confirme para o valor entrar no seu painel de recebimentos.
-            </p>
-          </div>
+          <span className="shrink-0 rounded-full border border-warning/40 bg-warning/20 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-amber-900 dark:text-amber-200">
+            {pending.length === 1 ? "1 pendente" : `${pending.length} pendentes`}
+          </span>
         </div>
 
         <ul className="divide-y divide-border">

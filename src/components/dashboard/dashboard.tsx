@@ -29,9 +29,9 @@ import { FinanceFilters } from "@/components/finance/finance-filters";
 import {
   ALL_PLACES,
   ALL_PERIODS,
-  matchesPeriod,
   matchesPlace,
   matchesShift,
+  receivedInPeriod,
   receivedLabel,
 } from "@/lib/finance-filters";
 import { computeDashboardAlerts } from "@/lib/dashboard/alerts";
@@ -39,7 +39,7 @@ import { DashboardAlerts } from "@/components/dashboard/dashboard-alerts";
 import { PendingConfirmation } from "@/components/dashboard/pending-confirmation";
 import { NextShiftCard } from "@/components/dashboard/next-shift-card";
 import { WeekStrip } from "@/components/dashboard/week-strip";
-import { findNextShift } from "@/lib/dashboard/next-shift";
+import { findNextShift, selectUpcomingShifts } from "@/lib/dashboard/next-shift";
 import { DashboardGuide } from "@/components/tour/dashboard-guide";
 import { cn } from "cn";
 
@@ -49,6 +49,12 @@ const bahiaDate = (value = new Date()) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia" }).format(value);
 const bahiaTime = (value = new Date()) =>
   new Intl.DateTimeFormat("en-GB", { timeZone: "America/Bahia", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(value);
+const getBahiaClock = (value = new Date()) => ({
+  todayIso: bahiaDate(value),
+  nowHHMM: bahiaTime(value),
+});
+const formatShortDayMonth = (iso: string) =>
+  date.format(new Date(`${iso}T12:00:00`)).replace(/\./g, "").replace(" de ", " ");
 
 export function Dashboard() {
   const [initialCache] = useState(() => {
@@ -71,6 +77,7 @@ export function Dashboard() {
   const [placeId, setPlaceId] = useState<string>(ALL_PLACES);
   const [onboardingReady, setOnboardingReady] = useState(false);
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
+  const [clock, setClock] = useState(() => getBahiaClock());
 
   async function load({ background = false, force = false }: { background?: boolean; force?: boolean } = {}) {
     if (!background) setLoading(true);
@@ -118,6 +125,30 @@ export function Dashboard() {
     setOnboardingReady(true);
   }, []);
 
+  useEffect(() => {
+    const syncClock = () => {
+      const nextClock = getBahiaClock();
+      setClock((current) =>
+        current.todayIso === nextClock.todayIso && current.nowHHMM === nextClock.nowHHMM
+          ? current
+          : nextClock
+      );
+    };
+    const intervalId = window.setInterval(syncClock, 30_000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") syncClock();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("focus", syncClock);
+    window.addEventListener("pageshow", syncClock);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("focus", syncClock);
+      window.removeEventListener("pageshow", syncClock);
+    };
+  }, []);
+
   function dismissOnboarding() {
     window.localStorage.setItem("meuplantao:onboarding-dismissed", "true");
     setOnboardingDismissed(true);
@@ -130,16 +161,14 @@ export function Dashboard() {
       places,
       contacts,
       placeId,
+      now: clock.todayIso,
     });
-  }, [shifts, obligations, places, contacts, placeId]);
+  }, [shifts, obligations, places, contacts, placeId, clock.todayIso]);
 
   const data = useMemo(() => {
-    const today = bahiaDate();
-    const end = new Date(`${today}T12:00:00-03:00`);
-    end.setDate(end.getDate() + 7);
-    const endIso = bahiaDate(end);
+    const today = clock.todayIso;
+    const nowHHMM = clock.nowHHMM;
     const shiftsById = new Map(shifts.map((shift) => [shift.id, shift]));
-    const obligationById = new Map(obligations.map((obligation) => [obligation.id, obligation]));
     const placesById = new Map(places.map((place) => [place.id, place.nome]));
     const contactsById = new Map(contacts.map((contact) => [contact.id, contact.nome]));
     const filteredShifts = shifts.filter((shift) => matchesShift(shift, period, placeId));
@@ -153,24 +182,24 @@ export function Dashboard() {
       .filter((obligation) => Number(obligation.saldo ?? 0) > 0)
       .sort((a, b) => a.data_prevista.localeCompare(b.data_prevista))
       .slice(0, 4);
+    const next = findNextShift(
+      shifts.filter((shift) => matchesPlace(shift.place_id, placeId)),
+      today,
+      nowHHMM
+    );
+    const upcomingSummary = selectUpcomingShifts(
+      shifts.filter((shift) => matchesPlace(shift.place_id, placeId)),
+      today,
+      nowHHMM,
+      { excludeShiftId: next?.id ?? null, days: 6, limit: 5 }
+    );
 
     return {
       due: financial.reduce(
         (sum, obligation) => sum + Math.max(0, Number(obligation.saldo ?? 0)),
         0
       ),
-      received: payments
-        .filter((payment) => {
-          if (payment.status !== "registrado") return false;
-          // Recebimento futuro/agendado nao conta como quitado (MAI-140, fuso America/Bahia).
-          if (payment.data_pagamento > today) return false;
-          if (!matchesPeriod(payment.data_pagamento, period)) return false;
-          if (placeId === ALL_PLACES) return true;
-          const obligation = obligationById.get(payment.obligation_id);
-          const shift = obligation ? shiftsById.get(obligation.shift_id) : undefined;
-          return shift ? matchesPlace(shift.place_id, placeId) : false;
-        })
-        .reduce((sum, payment) => sum + Number(payment.valor), 0),
+      received: receivedInPeriod(payments, obligations, shifts, today, period, placeId).total,
       overdue: financial
         .filter(
           (obligation) => Number(obligation.saldo ?? 0) > 0 && isOverdue(obligation.data_prevista)
@@ -180,24 +209,11 @@ export function Dashboard() {
       shiftsById,
       placesById,
       contactsById,
-      next: findNextShift(
-        shifts.filter((shift) => matchesPlace(shift.place_id, placeId)),
-        today,
-        bahiaTime()
-      ),
+      next,
       today,
-      upcoming: shifts
-        .filter(
-          (shift) =>
-            shift.status === "agendado" &&
-            shift.data >= today &&
-            shift.data <= endIso &&
-            matchesPlace(shift.place_id, placeId)
-        )
-        .sort((a, b) => `${a.data}${a.hora_inicio}`.localeCompare(`${b.data}${b.hora_inicio}`))
-        .slice(0, 5),
+      upcomingSummary,
     };
-  }, [contacts, obligations, payments, places, shifts, period, placeId]);
+  }, [contacts, obligations, payments, places, shifts, period, placeId, clock.todayIso, clock.nowHHMM]);
 
   const responsible = (obligation: Obligation) =>
     obligation.responsavel_place_id
@@ -226,7 +242,7 @@ export function Dashboard() {
     );
   }
 
-  const paymentsHref = (filter: "todos" | "pagos" | "atrasados") => {
+  const paymentsHref = (filter: "todos" | "pagos" | "recebidos" | "atrasados") => {
     const params = new URLSearchParams({ filter, period });
     if (placeId !== ALL_PLACES) params.set("placeId", placeId);
     return `/pagamentos?${params.toString()}`;
@@ -247,7 +263,7 @@ export function Dashboard() {
       Icon: ArrowDownToLine,
       money: true,
       tone: "success",
-      href: paymentsHref("pagos"),
+      href: paymentsHref("recebidos"),
     },
     {
       label: "Em atraso",
@@ -259,7 +275,7 @@ export function Dashboard() {
     },
     {
       label: "Próximos 7 dias",
-      value: data.upcoming.length,
+      value: data.upcomingSummary.total,
       Icon: CalendarDays,
       money: false,
       tone: "info",
@@ -333,6 +349,7 @@ export function Dashboard() {
           shift={data.next}
           placeName={data.placesById.get(data.next.place_id) ?? "Local não informado"}
           todayIso={data.today}
+          nowHHMM={clock.nowHHMM}
         />
       )}
       {!data.next && !showFirstStep && (
@@ -356,6 +373,14 @@ export function Dashboard() {
         shifts={shifts.filter((shift) => matchesPlace(shift.place_id, placeId))}
         todayIso={data.today}
         placeFiltered={placeId !== ALL_PLACES}
+      />
+
+      <PendingConfirmation
+        shifts={shifts}
+        places={places}
+        todayIso={clock.todayIso}
+        nowHHMM={clock.nowHHMM}
+        onSaved={(saved) => void handleShiftSaved(saved)}
       />
 
       <div className="space-y-3">
@@ -384,7 +409,7 @@ export function Dashboard() {
               <div className="flex items-center justify-between gap-2">
                 <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
                   <Icon className={cn("size-4 shrink-0", iconToneClasses[tone])} aria-hidden="true" />
-                  <span className="truncate">{label}</span>
+                  <span className="leading-snug">{label}</span>
                 </span>
                 <ChevronRight
                   className="size-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-primary"
@@ -393,7 +418,7 @@ export function Dashboard() {
               </div>
               <span
                 className={cn(
-                  "mt-3 min-w-0 truncate text-xl font-bold tracking-tight tabular-nums sm:text-2xl",
+                  "mt-3 min-w-0 [overflow-wrap:anywhere] text-xl font-bold tracking-tight tabular-nums sm:text-2xl",
                   isMoney && "valor-sensivel",
                   tone === "danger" ? "text-destructive" : "text-foreground"
                 )}
@@ -406,13 +431,6 @@ export function Dashboard() {
       </div>
 
       <DashboardAlerts summary={alertsSummary} placeId={placeId} />
-
-      <PendingConfirmation
-        shifts={shifts}
-        places={places}
-        todayIso={bahiaDate()}
-        onSaved={(saved) => void handleShiftSaved(saved)}
-      />
 
       <section className="grid min-w-0 gap-4 lg:grid-cols-2">
         <Card data-tour="inicio-pendentes" className="border-border/60 p-4 shadow-none sm:p-5">
@@ -500,54 +518,91 @@ export function Dashboard() {
         </Card>
 
         <Card data-tour="inicio-proximos" className="border-border/60 p-4 shadow-none sm:p-5">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold tracking-tight text-foreground">Próximos 7 dias</h2>
-            {data.upcoming.length > 0 && (
+          <div className="mb-3 flex items-start justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold tracking-tight text-foreground">Próximos 7 dias</h2>
+              <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                {formatShortDayMonth(data.upcomingSummary.startIso)} –{" "}
+                {formatShortDayMonth(data.upcomingSummary.endIso)}
+                {data.upcomingSummary.total > 0 && (
+                  <>
+                    {" · "}
+                    {data.upcomingSummary.total === 1
+                      ? "1 plantão"
+                      : `${data.upcomingSummary.total} plantões`}
+                    {data.upcomingSummary.items.length > 0 &&
+                      data.upcomingSummary.items.length < data.upcomingSummary.total &&
+                      ` · exibindo ${data.upcomingSummary.items.length}`}
+                  </>
+                )}
+              </p>
+            </div>
+            {data.upcomingSummary.total > 0 && (
               <Link
                 href="/calendario"
-                className="min-h-[44px] content-center text-xs font-semibold text-primary hover:underline"
+                className="min-h-[44px] shrink-0 content-center text-xs font-semibold text-primary hover:underline"
               >
                 Ver agenda
               </Link>
             )}
           </div>
 
-          {data.upcoming.length > 0 ? (
-            <div className="-mx-2 divide-y divide-border/60">
-              {data.upcoming.map((shift) => {
-                const isNight = shift.hora_inicio >= "18:00" || shift.hora_inicio < "06:00";
-                return (
-                  <Link
-                    key={shift.id}
-                    href={`/calendario/plantao/${shift.id}`}
-                    className="group flex min-h-[56px] items-center justify-between gap-3 rounded-xl px-2.5 py-3 transition-colors hover:bg-muted/50 active:bg-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-foreground">
-                        {data.placesById.get(shift.place_id) ?? "Local não informado"}
-                      </p>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
-                        <span>
-                          {date.format(new Date(`${shift.data}T12:00:00`))} · {shift.hora_inicio.slice(0, 5)}–
-                          {shift.hora_fim.slice(0, 5)}
-                        </span>
-                        <span className="inline-flex items-center gap-1 font-medium text-muted-foreground">
-                          {isNight ? (
-                            <Moon className="size-3 text-indigo-500" aria-hidden="true" />
-                          ) : (
-                            <Sun className="size-3 text-amber-500" aria-hidden="true" />
-                          )}
-                          <span>{isNight ? "Noturno" : "Diurno"}</span>
-                        </span>
+          {data.upcomingSummary.items.length > 0 ? (
+            <>
+              {data.upcomingSummary.excludedShown && (
+                <p className="mb-2 text-xs font-medium text-muted-foreground">
+                  O próximo plantão já está em destaque no topo.
+                </p>
+              )}
+              <div className="-mx-2 divide-y divide-border/60">
+                {data.upcomingSummary.items.map((shift) => {
+                  const isNight = shift.hora_inicio >= "18:00" || shift.hora_inicio < "06:00";
+                  return (
+                    <Link
+                      key={shift.id}
+                      href={`/calendario/plantao/${shift.id}`}
+                      className="group flex min-h-[56px] items-center justify-between gap-3 rounded-xl px-2.5 py-3 transition-colors hover:bg-muted/50 active:bg-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-foreground">
+                          {data.placesById.get(shift.place_id) ?? "Local não informado"}
+                        </p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+                          <span>
+                            {date.format(new Date(`${shift.data}T12:00:00`))} · {shift.hora_inicio.slice(0, 5)}–
+                            {shift.hora_fim.slice(0, 5)}
+                          </span>
+                          <span className="inline-flex items-center gap-1 font-medium text-muted-foreground">
+                            {isNight ? (
+                              <Moon className="size-3 text-indigo-500" aria-hidden="true" />
+                            ) : (
+                              <Sun className="size-3 text-amber-500" aria-hidden="true" />
+                            )}
+                            <span>{isNight ? "Noturno" : "Diurno"}</span>
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                    <ChevronRight
-                      className="size-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-primary"
-                      aria-hidden="true"
-                    />
-                  </Link>
-                );
-              })}
+                      <ChevronRight
+                        className="size-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-primary"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  );
+                })}
+              </div>
+            </>
+          ) : data.upcomingSummary.total > 0 ? (
+            <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-border/70 bg-muted/25 p-4">
+              <p className="text-sm text-muted-foreground">
+                Seu único plantão dos próximos 7 dias já está em destaque no topo.
+              </p>
+              <Link
+                href="/calendario?novo=1"
+                className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-[44px] rounded-xl")}
+              >
+                <Plus className="mr-1.5 size-4" />
+                Cadastrar outro plantão
+              </Link>
             </div>
           ) : (
             <EmptyState

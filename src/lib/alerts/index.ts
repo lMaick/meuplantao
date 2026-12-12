@@ -7,6 +7,7 @@ export type Alert = {
   kind: "atraso" | "proximo";
   title: string;
   description: string;
+  balance?: number;
   shift: Shift;
   placeName: string;
 };
@@ -33,7 +34,7 @@ export async function listAlerts(): Promise<Alert[]> {
       const placeName = placeNames.get(shift.place_id) ?? "Local não encontrado";
       const remaining = Number(obligation.saldo ?? 0);
       if (shift.status === "realizado" && remaining > 0 && isOverdue(obligation.data_prevista)) {
-        return [{ id: `atraso-${shift.id}`, kind: "atraso", title: "Recebimento em atraso", description: `${placeName} · saldo de R$ ${remaining.toFixed(2).replace(".", ",")} pendente`, shift, placeName }];
+        return [{ id: `atraso-${shift.id}`, kind: "atraso", title: "Recebimento em atraso", description: placeName, balance: remaining, shift, placeName }];
       }
       if (shift.status === "agendado" && shiftDate >= today && shiftDate <= nextWeek) {
         return [{ id: `proximo-${shift.id}`, kind: "proximo", title: "Próximo plantão", description: `${placeName} · ${shift.data.split("-").reverse().join("/")} às ${shift.hora_inicio.slice(0, 5)}`, shift, placeName }];

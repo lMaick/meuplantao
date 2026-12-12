@@ -237,9 +237,10 @@ describe("Tier 5 [Adversarial-2]: Financial Precision & Balance Invariants", () 
     const paymentsPagePath = path.join(ROOT, "src/components/payments/payments-page.tsx");
     const pageSource = fs.readFileSync(paymentsPagePath, "utf8");
 
-    assert.ok(
-      pageSource.includes('payments.filter((p) => p.status === "registrado")'),
-      "payments-page.tsx must filter payments by status === 'registrado' so cancelled payments are excluded"
+    assert.match(
+      pageSource,
+      /const registered\s*=\s*payments\.filter\(\(p\)\s*=>\s*p\.status\s*===\s*"registrado"\s*&&\s*p\.data_pagamento\s*<=\s*today\s*\)/,
+      "The active receipts list must exclude cancelled payments and future dates"
     );
   });
 });
@@ -469,10 +470,9 @@ describe("Tier 5 [Adversarial-2]: Mobile Viewports & Keyboard Accessibility", ()
 
     // 5. Alerts list description leading-relaxed
     const alertsSource = fs.readFileSync(path.join(ROOT, "src/components/alerts/alerts-list.tsx"), "utf8");
-    assert.ok(
-      alertsSource.includes("truncate") && alertsSource.includes("leading-relaxed"),
-      "alerts-list.tsx must truncate title and provide leading-relaxed text wrap for descriptions"
-    );
+    assert.match(alertsSource, /<h2 className="[^"]*\[overflow-wrap:anywhere\][^"]*"/);
+    assert.match(alertsSource, /<p className="[^"]*leading-relaxed[^"]*\[overflow-wrap:anywhere\][^"]*"/);
+    assert.doesNotMatch(alertsSource, /<h2 className="[^"]*truncate/);
   });
 
   test("[CH2-MOB-03] Modal dialog keyboard dismissals (Escape key) audit", () => {

@@ -4,6 +4,9 @@ import { test } from "node:test";
 import {
   ALL_PLACES,
   ALL_PERIODS,
+  byDueDate,
+  byOpenBalanceAndDueDate,
+  receivedInPeriod,
   currentMonthValue,
   formatPeriodLabel,
   isMonthValue,
@@ -106,4 +109,47 @@ test("fonte sans aponta para a variavel Geist, sem autorreferencia (MAI-182)", (
   const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
   assert.match(css, /--font-sans:\s*var\(--font-geist-sans\)/);
   assert.doesNotMatch(css, /--font-sans:\s*var\(--font-sans\)/);
+});
+
+test("recebido detalha parcelas por pagamento, mesmo quando o plantão é de outro mês", () => {
+  const shifts = [
+    { id: "s1", data: "2026-12-20", place_id: "a" },
+    { id: "s2", data: "2027-01-02", place_id: "b" },
+  ];
+  const obligations = [
+    { id: "o1", shift_id: "s1", saldo: 600 },
+    { id: "o2", shift_id: "s2", saldo: 0 },
+  ];
+  const first = { obligation_id: "o1", status: "registrado", data_pagamento: "2027-01-10", valor: 100.10 };
+  const payments = [
+    first,
+    { ...first, valor: 299.90 },
+    { ...first, obligation_id: "o2", valor: 50 },
+    { ...first, status: "cancelado" },
+    { ...first, data_pagamento: "2027-01-11" },
+    { ...first, data_pagamento: "2026-12-31" },
+  ];
+  const run = (place, period = "2027-01") =>
+    receivedInPeriod(payments, obligations, shifts, "2027-01-10", period, place);
+  assert.equal(run("a").total, 400);
+  assert.deepEqual(run("a").entries.map(({ shift }) => shift.data), ["2026-12-20", "2026-12-20"]);
+  assert.equal(run("b").total, 50);
+  assert.equal(run(ALL_PLACES).total, 450);
+  assert.equal(run(ALL_PLACES, ALL_PERIODS).total, 550.1);
+  assert.equal(run("outro").entries.length, 0);
+});
+
+test("a vencer ordena pela previsão mais próxima, não pelo último plantão", () => {
+  const rows = ["2027-01-24", "2027-01-10", "2027-01-30"].map((data_prevista) => ({ obligation: { data_prevista } }));
+  assert.deepEqual(rows.sort(byDueDate).map((r) => r.obligation.data_prevista), ["2027-01-10", "2027-01-24", "2027-01-30"]);
+});
+
+test("Todos prioriza saldos abertos por vencimento e mantém a ordem entre quitados", () => {
+  const rows = [
+    { balance: 0, obligation: { data_prevista: "2027-01-15" } },
+    { balance: 200, obligation: { data_prevista: "2027-01-20" } },
+    { balance: 0, obligation: { data_prevista: "2027-01-05" } },
+    { balance: 50, obligation: { data_prevista: "2027-01-10" } },
+  ];
+  assert.deepEqual([...rows].sort(byOpenBalanceAndDueDate), [rows[3], rows[1], rows[0], rows[2]]);
 });

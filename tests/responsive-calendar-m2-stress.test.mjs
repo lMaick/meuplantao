@@ -429,8 +429,9 @@ describe("5. Adversarial Boundary Conditions & Supporting M2 Views", () => {
     assert.match(plantaoDetailSource, /href=\{`\/calendario\?editar=\$\{shift\.id\}`\}[\s\S]*?min-h-\[44px\]/);
     // Cancel shift button
     assert.match(plantaoDetailSource, /cancelShiftAction[\s\S]*?min-h-\[44px\]/);
-    // Invariant: cannot cancel shift with registered payments
-    assert.match(plantaoDetailSource, /detail\.payments\.some\(\(p\)\s*=>\s*p\.status === "registrado"\)/);
+    // Both active and reversed payments leave a financial history.
+    assert.match(plantaoDetailSource, /if \(detail\.payments\.length > 0\) return;/);
+    assert.match(plantaoDetailSource, /detail\.payments\.length === 0 && \(\s*<Button[^]*?cancelShiftAction\(\)/);
   });
 
   test("Dashboard and Alerts views use semantic CSS tokens without hardcoded raw colors", () => {
