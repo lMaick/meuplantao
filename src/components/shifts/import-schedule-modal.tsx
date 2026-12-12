@@ -244,7 +244,7 @@ export function ImportScheduleModal({
   }, []);
 
   const handleClose = useCallback(() => {
-    if (saving || aiBusy) return;
+    if (saving || aiBusy) return "keep-open" as const;
     batchRef.current?.discard();
     batchRef.current = null;
     onClose();

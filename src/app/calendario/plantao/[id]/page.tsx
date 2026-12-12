@@ -30,7 +30,8 @@ import { canCreateShift, useSubscription } from "@/lib/subscription";
 import { useIsTwa } from "@/lib/twa/use-is-twa";
 import { listContacts, type Contact } from "@/lib/contacts";
 import { ShiftHandoffCard } from "@/components/shifts/shift-handoff-card";
-import { HANDOFF_KIND_SHORT, isPendingHandoff } from "@/lib/shifts/handoff";
+import { HideValuesToggle, useValuesHidden } from "@/components/privacy/hide-values-toggle";
+import { canRepassShift, HANDOFF_KIND_SHORT, isPendingHandoff } from "@/lib/shifts/handoff";
 import {
   getShiftHandoff,
   removeShiftHandoff,
@@ -65,12 +66,20 @@ type Detail = {
   handoff: ShiftHandoff | null;
 };
 
+// Referência estável para rolar só quando a orientação aparecer.
+function scrollToCancelHint(node: HTMLDivElement | null) {
+  node?.scrollIntoView({ block: "nearest" });
+}
+
 export default function ShiftDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const valuesHidden = useValuesHidden();
   const [detail, setDetail] = useState<Detail | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [id, setId] = useState("");
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
+  const [cancelHintId, setCancelHintId] = useState<string | null>(null);
+  if (!valuesHidden && cancelHintId !== null) setCancelHintId(null);
   const [notice, setNotice] = useState("");
   const [paywallOpen, setPaywallOpen] = useState(false);
   const router = useRouter();
@@ -130,6 +139,10 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
   }, [state, id, paymentId]);
 
   async function cancelPaymentAction(payment: Payment) {
+    if (valuesHidden) {
+      setCancelHintId(payment.id);
+      return;
+    }
     if (!confirm(`Deseja cancelar o pagamento de ${brl.format(Number(payment.valor))}?`)) return;
     setBusy(payment.id);
     setMessage("");
@@ -195,10 +208,7 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
 
   async function cancelShiftAction() {
     if (!detail) return;
-    if (detail.payments.some((p) => p.status === "registrado")) {
-      setMessage("Não é possível cancelar um plantão com pagamentos registrados. Cancele os pagamentos primeiro.");
-      return;
-    }
+    if (detail.payments.length > 0) return;
     if (!confirm("Tem certeza que deseja cancelar este plantão?")) return;
     setBusy("cancel_shift");
     setMessage("");
@@ -236,10 +246,8 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
     if (!detail) return;
     setMessage("");
     setNotice("");
-    const hasActivePayments = detail.payments.some((p) => p.status === "registrado");
-    if (input.kind === "repassado" && hasActivePayments) {
-      throw new Error("Não é possível repassar um plantão que já tem pagamento registrado. Cancele o pagamento primeiro.");
-    }
+    const repass = canRepassShift(detail.payments.length > 0);
+    if (input.kind === "repassado" && !repass.ok) throw new Error(repass.error);
     // Se repassou a colega e o plantão ainda está ativo, cancela primeiro via RPC atômica
     // para manter 100% da integridade financeira antes de gravar o histórico do repasse.
     if (input.kind === "repassado" && detail.shift.status !== "cancelado") {
@@ -411,7 +419,12 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
                 <span>{busy === "confirm_shift" ? "Confirmando..." : "Confirmar plantão realizado"}</span>
               </Button>
             )}
-            {shift.status !== "cancelado" && (
+            {shift.status !== "cancelado" && detail.payments.length > 0 && (
+              <p className="w-full text-sm text-muted-foreground">
+                Este plantão tem histórico de pagamentos. Mesmo após um estorno, ele não pode ser cancelado ou excluído.
+              </p>
+            )}
+            {shift.status !== "cancelado" && detail.payments.length === 0 && (
               <Button
                 variant="ghost"
                 size="default"
@@ -490,7 +503,7 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
       <ShiftHandoffCard
         shift={shift}
         placeName={detail.place}
-        hasActivePayments={detail.payments.some((p) => p.status === "registrado")}
+        hasPaymentHistory={detail.payments.length > 0}
         handoff={detail.handoff}
         contacts={detail.contacts}
         onContactCreated={(contact) =>
@@ -615,11 +628,23 @@ export default function ShiftDetailPage({ params }: { params: Promise<{ id: stri
                         variant="ghost"
                         disabled={busy === p.id}
                         onClick={() => void cancelPaymentAction(p)}
-                        aria-label={`Cancelar pagamento de ${brl.format(Number(p.valor))}`}
+                        aria-describedby={valuesHidden && cancelHintId === p.id ? "cancel-payment-hint" : undefined}
+                        aria-label={valuesHidden ? "Cancelar pagamento" : `Cancelar pagamento de ${brl.format(Number(p.valor))}`}
                         className="min-h-[44px] text-destructive hover:bg-destructive/10 hover:text-destructive"
                       >
                         {busy === p.id ? "Cancelando..." : "Cancelar pagamento"}
                       </Button>
+                    )}
+                    {p.status === "registrado" && valuesHidden && cancelHintId === p.id && (
+                      <div
+                        className="flex w-full scroll-mb-28 items-center gap-2 rounded-lg bg-muted p-2"
+                        ref={scrollToCancelHint}
+                      >
+                        <HideValuesToggle />
+                        <p id="cancel-payment-hint" role="status" className="text-sm">
+                          Toque no olho para mostrar os valores. Confira o pagamento antes de cancelar.
+                        </p>
+                      </div>
                     )}
                     <div className="w-full">
                       <PaymentReceipt paymentId={p.id} readOnly={p.status === "cancelado"} onRequireEntitlement={ensureCanMutate} />

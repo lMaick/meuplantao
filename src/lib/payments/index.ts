@@ -7,6 +7,15 @@ import { listObligations } from "../obligations/index";
 export type PaymentStatus = "registrado" | "cancelado";
 export type Payment = { id:string; user_id:string; obligation_id:string; shift_id:string; valor:number; data_pagamento:string; status:PaymentStatus; created_at:string; updated_at:string };
 export type PaymentInput = Pick<Payment,"obligation_id"|"valor"|"data_pagamento">;
+/** Qualquer lançamento, inclusive estornado, preserva o plantão no histórico. */
+export async function hasPaymentForObligation(obligationId: string): Promise<boolean> {
+  const userId = await getAuthenticatedUserId();
+  const { data, error } = await createClient().from("payments")
+    .select("id").eq("user_id", userId).eq("obligation_id", obligationId).limit(1);
+  await throwOnError(error);
+  return Boolean(data?.length);
+}
+
 export async function listPayments(options?: { force?: boolean }): Promise<Payment[]> {
   const u = await getAuthenticatedUserId();
   return fetchCachedResource(

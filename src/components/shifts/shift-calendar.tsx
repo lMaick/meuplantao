@@ -32,14 +32,26 @@ import { ShiftCreationIntent, keyForShiftSave, newIdempotencyKey } from "@/lib/s
 import { BulkCreateSession, MAX_BULK_DATES, type BulkFailure } from "@/lib/shifts/bulk-create";
 import { applyPendingPlace, isAvailablePlace } from "@/lib/shifts/pending-place";
 import { crossesMidnight, findShiftConflicts } from "@/lib/shifts/conflict";
-import { resolveRealizedDefaults } from "@/lib/shifts/place-defaults";
+import { formPaymentTerms, type ShiftPayer } from "@/lib/shifts/place-defaults";
+import { hasPaymentForObligation } from "@/lib/payments";
 import { getShiftObligation, listObligations, type Obligation } from "@/lib/obligations";
 import type { Place } from "@/lib/places";
 import { InlinePlaceForm } from "@/components/shifts/inline-place-form";
 import { InlineContactForm } from "@/components/shifts/inline-contact-form";
 import { listContacts, type Contact } from "@/lib/contacts";
 import { isShiftFormDirty, type ShiftFormSnapshot } from "@/lib/shifts/form-dirty";
-import { useBackGuard } from "@/lib/shifts/use-back-guard";
+import { describeShiftSpan, formatDayMonth } from "@/lib/shifts/shift-span";
+import {
+  initialFormValue,
+  isBlindSuggestion,
+  isValueMasked,
+  offeredPlaceDefault,
+  valueAfterPlaceChange,
+  type FormValue,
+} from "@/lib/shifts/value-suggestion";
+import { useValuesHidden } from "@/components/privacy/hide-values-toggle";
+import { useFormBackGuard } from "@/lib/forms/use-form-back-guard";
+import { DiscardPrompt } from "@/components/ui/discard-prompt";
 import { getHolidayMap, type Holiday, type HolidayKind } from "@/lib/holidays";
 import { useHolidayPrefs } from "@/lib/preferences/use-preferences";
 import { UFS } from "@/lib/preferences/holiday-prefs";
@@ -276,6 +288,51 @@ export function ShiftCalendar({
     setEditing(false);
   }
 
+  // O "+" central abre `?novo=1` mesmo com a Agenda já montada.
+  const wantsNew = query.get("novo") === "1";
+  const [handledNew, setHandledNew] = useState(wantsNew);
+  if (wantsNew !== handledNew) {
+    setHandledNew(wantsNew);
+    if (wantsNew && editing === false) {
+      setDraft(null);
+      setIntent(ShiftCreationIntent.begin());
+      setEditing(null);
+    }
+  }
+
+  // Ao fechar o formulário, tira `novo`/`editar` da URL para o próximo toque funcionar.
+  const editorOpen = editing !== false;
+  const wasEditorOpenRef = useRef(false);
+  useEffect(() => {
+    if (editorOpen) {
+      wasEditorOpenRef.current = true;
+      return;
+    }
+    if (!wasEditorOpenRef.current) return;
+    wasEditorOpenRef.current = false;
+    const strip = () => {
+      const url = new URL(window.location.href);
+      if (!url.searchParams.has("novo") && !url.searchParams.has("editar")) return;
+      url.searchParams.delete("novo");
+      url.searchParams.delete("editar");
+      window.history.replaceState(null, "", url);
+    };
+    // A proteção do botão voltar ainda vai executar history.back(): espera terminar.
+    if (!window.history.state?.__meuplantaoBackGuard) {
+      strip();
+      return;
+    }
+    let timer = 0;
+    const onPop = () => {
+      timer = window.setTimeout(strip, 0);
+    };
+    window.addEventListener("popstate", onPop, { once: true });
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      window.clearTimeout(timer);
+    };
+  }, [editorOpen]);
+
   useEffect(() => {
     void Promise.all([listContacts(), listObligations(), listShiftHandoffs()]).then(
       ([nextContacts, nextObligations, nextHandoffs]) => {
@@ -445,18 +502,12 @@ export function ShiftCalendar({
   return (
     <main className="min-h-screen bg-background text-foreground">
       {/* Top Header */}
-      <header className="mx-auto flex max-w-6xl flex-col gap-3 px-4 pt-5 pb-2 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <header className="mx-auto flex max-w-6xl flex-col gap-3 px-4 pt-4 pb-1 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:pt-5 sm:pb-2">
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Agenda</h1>
-          <Link
-            href="/configuracoes#agenda"
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:hidden"
-          >
-            <CalendarDays className="size-4 shrink-0 text-primary" aria-hidden="true" />
-            <span>Google Agenda</span>
-          </Link>
+          <ScheduleMenu onImport={() => setImporting(true)} onShare={() => setSharing(true)} />
         </div>
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+        <div className="hidden w-full flex-wrap items-center gap-2 sm:flex sm:w-auto">
           <Link
             href="/configuracoes#agenda"
             className="hidden min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:inline-flex"
@@ -479,12 +530,12 @@ export function ShiftCalendar({
       </header>
 
       {/* Main Grid: Monthly Calendar + Day Agenda */}
-      <div className="mx-auto grid max-w-6xl gap-5 px-4 py-4 sm:px-6 sm:py-5 lg:grid-cols-[1fr_340px]">
+      <div className="mx-auto grid max-w-6xl gap-3 px-4 py-3 sm:gap-5 sm:px-6 sm:py-5 lg:grid-cols-[1fr_340px]">
         {/* Month Calendar Section */}
-        <section className="rounded-2xl border border-border/60 bg-card p-4 sm:p-5">
+        <section className="rounded-2xl border border-border/60 bg-card p-3 sm:p-5">
           {/* Month Navigation */}
           <div data-tour="agenda-mes" className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1 sm:gap-1.5">
               <Button
                 variant="outline"
                 size="icon"
@@ -503,14 +554,14 @@ export function ShiftCalendar({
               >
                 <ChevronRight className="size-4" />
               </Button>
-              <h2 className="ml-2 text-lg font-bold tracking-tight">
+              <h2 className="order-first mr-1 text-base font-bold tracking-tight sm:order-none sm:mr-0 sm:ml-2 sm:text-lg">
                 {months[cursor.getMonth()]}{" "}
                 <span className="font-semibold tabular-nums text-muted-foreground">{cursor.getFullYear()}</span>
               </h2>
             </div>
             <Button
               variant="ghost"
-              className="min-h-[44px] rounded-xl font-semibold text-primary hover:bg-primary/10 hover:text-primary"
+              className="min-h-[44px] rounded-xl px-2 font-semibold text-primary hover:bg-primary/10 hover:text-primary sm:px-4"
               onClick={() => {
                 setCursor(new Date(today.getFullYear(), today.getMonth(), 1));
                 setSelected(iso(today));
@@ -522,7 +573,7 @@ export function ShiftCalendar({
 
           {/* MOBILE COMPACT VIEW (< 768px): 7-col grid with dot badges */}
           <div data-tour="agenda-grade">
-          <div className="mt-4 md:hidden">
+          <div className="mt-2 md:hidden">
             <div className="grid grid-cols-7 border-b border-border pb-2">
               {weekShort.map((day, idx) => (
                 <div
@@ -699,7 +750,7 @@ export function ShiftCalendar({
           {/* Legenda de feriados */}
           <div
             aria-label="Legenda de feriados"
-            className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border/60 pt-3 text-xs text-foreground"
+            className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border/60 pt-1 text-xs text-foreground sm:mt-4 sm:pt-3"
           >
             <span className="inline-flex items-center gap-1.5">
               <HolidayMarker className={holidayTextColors.nacional} />
@@ -724,14 +775,14 @@ export function ShiftCalendar({
         </section>
 
         {/* Day Agenda Aside */}
-        <div data-tour="agenda-dia" className="grid min-w-0">
+        <div className="grid min-w-0">
         <aside className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-4">
-          <div className="flex items-start justify-between gap-2">
+          <div data-tour="agenda-dia" className="flex items-start justify-between gap-2">
             <div>
               <p className="text-xs font-medium text-muted-foreground">
                 Plantões do dia
               </p>
-              <h2 className="mt-0.5 text-lg font-bold capitalize tracking-tight text-foreground">
+              <h2 className="mt-0.5 text-lg font-bold first-letter:uppercase tracking-tight text-foreground">
                 {new Date(`${selected}T12:00:00`).toLocaleDateString("pt-BR", {
                   weekday: "short",
                   day: "numeric",
@@ -743,6 +794,13 @@ export function ShiftCalendar({
               {selectedShifts.length} {selectedShifts.length === 1 ? "plantão" : "plantões"}
             </span>
           </div>
+
+          {/* No celular a ação fica junto da data escolhida. */}
+          <span data-tour="agenda-novo" className="inline-flex w-full rounded-xl sm:hidden">
+            <Button onClick={openNew} className="min-h-[44px] w-full rounded-xl font-semibold">
+              <Plus className="size-4" /> Adicionar em {formatDayMonth(selected)}
+            </Button>
+          </span>
 
           {selectedHoliday && (
             <div
@@ -787,9 +845,17 @@ export function ShiftCalendar({
                 description="Não há plantões agendados ou realizados nesta data."
                 compact
                 action={
-                  <Button variant="outline" size="sm" onClick={openNew} className="min-h-[44px] rounded-xl">
-                    <Plus className="size-4" /> Adicionar plantão
-                  </Button>
+                  <>
+                    <Button variant="outline" size="sm" onClick={openNew} className="hidden min-h-[44px] rounded-xl sm:inline-flex">
+                      <Plus className="size-4" /> Adicionar plantão
+                    </Button>
+                    {/* Agenda ainda vazia: a importação não fica escondida no menu. */}
+                    {shifts.length === 0 && (
+                      <Button variant="outline" size="sm" onClick={() => setImporting(true)} className="min-h-[44px] rounded-xl sm:hidden">
+                        <FileSpreadsheet className="size-4" /> Importar escala
+                      </Button>
+                    )}
+                  </>
                 }
               />
             ) : (
@@ -903,7 +969,7 @@ export function ShiftCalendar({
             )}
           </div>
 
-          <Button className="w-full min-h-[44px] rounded-xl border-border/70" variant="outline" onClick={openNew}>
+          <Button className="hidden w-full min-h-[44px] rounded-xl border-border/70 sm:inline-flex" variant="outline" onClick={openNew}>
             <Plus className="size-4" /> Adicionar neste dia
           </Button>
         </aside>
@@ -975,6 +1041,73 @@ export function ShiftCalendar({
   );
 }
 
+const menuItemClass =
+  "flex min-h-[44px] w-full cursor-pointer touch-manipulation items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+
+/** Celular: importar, compartilhar e Google Agenda reunidos num botão só. */
+function ScheduleMenu({ onImport, onShare }: { onImport: () => void; onShare: () => void }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const closeIfOutside = (event: Event) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      triggerRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", closeIfOutside);
+    document.addEventListener("focusin", closeIfOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeIfOutside);
+      document.removeEventListener("focusin", closeIfOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
+
+  function choose(action: () => void) {
+    // O foco volta ao botão antes de a janela abrir.
+    triggerRef.current?.focus();
+    setOpen(false);
+    action();
+  }
+
+  return (
+    <div ref={rootRef} className="relative sm:hidden">
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-expanded={open}
+        aria-controls="agenda-escala-menu"
+        onClick={() => setOpen((value) => !value)}
+        className="inline-flex min-h-[44px] cursor-pointer touch-manipulation items-center gap-1.5 rounded-xl border border-border/70 bg-card px-3 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      >
+        <CalendarDays className="size-4 shrink-0 text-primary" aria-hidden="true" />
+        Escala
+        <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </button>
+      <div id="agenda-escala-menu" hidden={!open}>
+        <div className="absolute right-0 top-full z-30 mt-1 grid w-60 gap-1 rounded-xl border border-border bg-card p-1.5 shadow-lg">
+          <button type="button" className={menuItemClass} onClick={() => choose(onImport)}>
+            <FileSpreadsheet className="size-4 shrink-0 text-primary" aria-hidden="true" /> Importar escala
+          </button>
+          <button type="button" className={menuItemClass} onClick={() => choose(onShare)}>
+            <Share2 className="size-4 shrink-0 text-primary" aria-hidden="true" /> Compartilhar escala
+          </button>
+          <Link href="/configuracoes#agenda" className={menuItemClass}>
+            <CalendarDays className="size-4 shrink-0 text-primary" aria-hidden="true" /> Google Agenda
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const moneyWhole = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 const moneyCents = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 /** "R$ 1.200" ou "R$ 1.200,50" para caber no botão do atalho. */
@@ -986,22 +1119,27 @@ function TemplateDot({ template }: { template?: ShiftTemplate }) {
   return template ? <span aria-hidden="true" className={cn("mr-1.5 inline-block size-2.5 rounded-full", templateColors[template.cor])} /> : null;
 }
 
-function ShiftEditor(props: Omit<ComponentProps<typeof Form>, "obligation">) {
+function ShiftEditor(props: Omit<ComponentProps<typeof Form>, "obligation" | "hasPaymentHistory">) {
   const shiftId = props.shift?.status === "realizado" ? props.shift.id : undefined;
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ obligation: Obligation | null } | "error" | null>(null);
+  const [result, setResult] = useState<{ obligation: Obligation | null; hasPaymentHistory: boolean } | "error" | null>(null);
   useEffect(() => {
     if (!shiftId) return;
     let active = true;
-    void getShiftObligation(shiftId).then(
-      obligation => { if (active) setResult({ obligation }); },
-      () => { if (active) setResult("error"); },
-    );
+    void getShiftObligation(shiftId)
+      .then(async (obligation) => {
+        if (!active) return;
+        const hasPaymentHistory = obligation ? await hasPaymentForObligation(obligation.id) : false;
+        if (active) setResult({ obligation, hasPaymentHistory });
+      })
+      .catch(() => { if (active) setResult("error"); });
     return () => { active = false; };
   }, [shiftId, attempt]);
 
   if (!shiftId) return <Form {...props} />;
-  if (result && result !== "error") return <Form {...props} obligation={result.obligation ?? undefined} />;
+  if (result && result !== "error") {
+    return <Form {...props} obligation={result.obligation ?? undefined} hasPaymentHistory={result.hasPaymentHistory} />;
+  }
   return (
     <div className="fixed inset-x-4 bottom-24 z-50 mx-auto max-w-md rounded-xl border bg-background p-4 shadow-lg">
       <p role={result === "error" ? "alert" : "status"}>
@@ -1023,6 +1161,7 @@ function Form({
   shift,
   existingShifts,
   obligation,
+  hasPaymentHistory = false,
   places,
   contacts,
   onPlaceCreated,
@@ -1042,6 +1181,7 @@ function Form({
   /** Todos os plantões já carregados, para avisar de conflito de horário. */
   existingShifts: Shift[];
   obligation?: Obligation;
+  hasPaymentHistory?: boolean;
   places: Place[];
   contacts: Contact[];
   onPlaceCreated: (place: Place) => void;
@@ -1086,8 +1226,6 @@ function Form({
     };
   }, []);
   const [error, setError] = useState("");
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const keepEditingRef = useRef<HTMLButtonElement>(null);
   const submitPendingPlaceRef = useRef<(() => Promise<Place | null>) | null>(null);
   const initialResponsibleType = obligation?.responsavel_contact_id
     ? "contato"
@@ -1096,11 +1234,10 @@ function Form({
       : "";
   const [status, setStatus] = useState<ShiftStatus>(shift?.status ?? "agendado");
   const [confirmCancel, setConfirmCancel] = useState(false);
-  const [responsibleType, setResponsibleType] = useState<"" | "local" | "contato">(
+  const [chosenPayer, setChosenPayer] = useState<ShiftPayer | null>(
     initialResponsibleType
-  );
-  const [responsibleId, setResponsibleId] = useState(
-    obligation?.responsavel_contact_id ?? obligation?.responsavel_place_id ?? ""
+      ? { type: initialResponsibleType, id: obligation?.responsavel_contact_id ?? obligation?.responsavel_place_id ?? "" }
+      : null
   );
   const isNewShift = !shift;
   const [placeId, setPlaceId] = useState(shift?.place_id ?? draft?.place_id ?? places[0]?.id ?? "");
@@ -1112,17 +1249,40 @@ function Form({
   const [horaInicio, setHoraInicio] = useState(shift?.hora_inicio ?? draft?.hora_inicio ?? "");
   const [horaFim, setHoraFim] = useState(shift?.hora_fim ?? draft?.hora_fim ?? "");
   const [dataValue, setDataValue] = useState(shift?.data ?? (draft ? "" : date));
-  const [valor, setValor] = useState(() => {
-    const existing = obligation?.valor_devido ?? shift?.valor_previsto ?? draft?.valor_previsto;
-    if (existing !== null && existing !== undefined) return String(existing);
-    if (!isNewShift) return "";
-    const defaultValue = places.find((p) => p.id === (draft?.place_id ?? places[0]?.id))?.valor_padrao;
-    return defaultValue === null || defaultValue === undefined ? "" : String(defaultValue);
-  });
-  const [dueDate, setDueDate] = useState(obligation?.data_prevista ?? "");
+  const [value, setValue] = useState<FormValue>(() =>
+    initialFormValue({
+      isNewShift,
+      saved: obligation?.valor_devido ?? shift?.valor_previsto,
+      copied: draft?.valor_previsto,
+      placeDefault: places.find((p) => p.id === (draft?.place_id ?? places[0]?.id))?.valor_padrao,
+    }),
+  );
+  const valor = value.valor;
+  // Olho fechado: o valor só aparece depois do toque em "Mostrar e editar".
+  const valuesHidden = useValuesHidden();
+  // Guarda qual número foi visto: um valor novo preenchido pelo app volta a ficar oculto.
+  const [revealedValue, setRevealedValue] = useState<string | null>(null);
+  const revealed = value.source === "digitado" || revealedValue === valor;
+  const [placeChanged, setPlaceChanged] = useState(false);
+  const privacy = { hidden: valuesHidden, revealed };
+  const valueMasked = isValueMasked(value, privacy);
+  const blindSuggestion = isBlindSuggestion(value, privacy);
+  const reviewValueMessage = "Confira o valor antes de salvar: toque em “Mostrar e editar”.";
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [chosenDate, setDueDate] = useState<string | null>(obligation?.data_prevista ?? null);
   const [addingPlace, setAddingPlace] = useState(false);
+  const [firstPlaceEdited, setFirstPlaceEdited] = useState(false);
   const [addingContact, setAddingContact] = useState(false);
   const showPlaceForm = places.length === 0 || addingPlace;
+  const currentPlace = places.find((p) => p.id === placeId);
+  const placeOffer = placeChanged && !showPlaceForm ? offeredPlaceDefault(value, currentPlace?.valor_padrao) : null;
+  const shiftSpan = describeShiftSpan(dataValue, horaInicio, horaFim);
+  const { dueDate, responsibleType, responsibleId } = formPaymentTerms(
+    dataValue,
+    status === "realizado" && !showPlaceForm ? currentPlace : undefined,
+    chosenDate,
+    chosenPayer,
+  );
   const pendingPlaceWillPay = showPlaceForm && !responsibleType && !responsibleId;
   const [repeatOpen, setRepeatOpen] = useState(false);
   const [extraDates, setExtraDates] = useState<string[]>([]);
@@ -1160,26 +1320,11 @@ function Form({
   const [initialSnapshot] = useState<ShiftFormSnapshot>(() => currentSnapshot);
   const dirty = templateId !== originalTemplate || creatingTemplate || isShiftFormDirty(initialSnapshot, currentSnapshot, {
     hasBulkRetry: retry !== null,
-    hasOpenSubform: addingContact || (addingPlace && places.length > 0),
+    hasOpenSubform: addingContact || addingPlace || (places.length === 0 && firstPlaceEdited),
   });
 
-  // Fechar/Escape/clique fora/voltar: com alterações, pede confirmação antes de descartar.
-  function close() {
-    if (busy) return;
-    if (dirty) {
-      setConfirmDiscard(true);
-      return;
-    }
-    discardAndClose();
-  }
-
-  useBackGuard(dirty, () => {
-    if (!busy) setConfirmDiscard(true);
-  });
-
-  useEffect(() => {
-    if (confirmDiscard) keepEditingRef.current?.focus();
-  }, [confirmDiscard]);
+  const backGuard = useFormBackGuard({ open: true, dirty, busy, onClose: discardAndClose });
+  const close = backGuard.requestClose;
   const bulkLabel = retry
     ? `Reenviar ${retry.failed.length} pendente${retry.failed.length > 1 ? "s" : ""}`
     : canRepeat && extraDates.length > 0
@@ -1187,14 +1332,27 @@ function Form({
       : null;
 
   const isBecomingCanceled = status === "cancelado" && (!shift || shift.status !== "cancelado");
+  const canSaveTemplate = templateState === "ready" && !showPlaceForm;
+  const showMore = moreOpen || creatingTemplate;
+  // Com o teclado aberto numa tela muito baixa, o rodapé rola junto para não cobrir os campos.
+  const pinFooter = !viewportKeyboard || viewportKeyboard.height >= 360;
+
+  function followPlace(place: Place | undefined) {
+    // Atualização funcional: o local novo pode chegar depois de a pessoa digitar.
+    setValue((current) => valueAfterPlaceChange(current, place?.valor_padrao, isNewShift));
+    setPlaceChanged(true);
+  }
+
+  function revealValue() {
+    setRevealedValue(valor);
+    setError("");
+    requestAnimationFrame(() => document.getElementById("shift-valor")?.focus());
+  }
 
   function handlePlaceChange(nextPlaceId: string) {
     setTemplateId("");
     setPlaceId(nextPlaceId);
-    // Só sugere em plantão novo e nunca sobrescreve o que a pessoa digitou.
-    if (!isNewShift || valor.trim() !== "") return;
-    const suggested = places.find((p) => p.id === nextPlaceId)?.valor_padrao;
-    if (suggested !== null && suggested !== undefined) setValor(String(suggested));
+    followPlace(places.find((p) => p.id === nextPlaceId));
   }
 
   // Atalho de plantão recente: preenche local, horário e valor; mantém a data escolhida.
@@ -1204,7 +1362,8 @@ function Form({
     setAddingPlace(false);
     setHoraInicio(preset.hora_inicio);
     setHoraFim(preset.hora_fim);
-    setValor(preset.valor_previsto === null ? "" : String(preset.valor_previsto));
+    setValue({ valor: preset.valor_previsto === null ? "" : String(preset.valor_previsto), source: "atalho" });
+    setPlaceChanged(false);
   }
   const showPresets = isNewShift && !draft && !locked && presets.length > 0;
 
@@ -1213,13 +1372,7 @@ function Form({
     onPlaceCreated(place);
     setPlaceId(place.id);
     setAddingPlace(false);
-    if (isNewShift && valor.trim() === "" && place.valor_padrao !== null && place.valor_padrao !== undefined) {
-      setValor(String(place.valor_padrao));
-    }
-    if (status === "realizado" && !responsibleType && !responsibleId) {
-      setResponsibleType("local");
-      setResponsibleId(place.id);
-    }
+    followPlace(place);
   }
 
   function chooseTemplate(id: string) {
@@ -1230,12 +1383,14 @@ function Form({
     setPlaceId(item.place_id);
     setHoraInicio(item.hora_inicio.slice(0, 5));
     setHoraFim(item.hora_fim.slice(0, 5));
-    setValor(item.valor_previsto === null ? "" : String(item.valor_previsto));
+    setValue({ valor: item.valor_previsto === null ? "" : String(item.valor_previsto), source: "atalho" });
+    setPlaceChanged(false);
   }
 
   async function saveTemplate() {
     if (!templateName.trim() || !placeId || showPlaceForm || !horaInicio || !horaFim || horaInicio === horaFim)
       throw new Error("Escolha um local salvo, preencha início e fim diferentes e dê um nome ao turno.");
+    if (blindSuggestion) throw new Error(reviewValueMessage);
     const amount = valor.trim() ? Number(valor) : null;
     if (amount !== null && (!Number.isFinite(amount) || amount < 0))
       throw new Error("Confira o valor do plantão.");
@@ -1251,30 +1406,16 @@ function Form({
 
   function handleContactCreated(contact: Contact) {
     onContactCreated(contact);
-    setResponsibleType("contato");
-    setResponsibleId(contact.id);
+    setChosenPayer({ type: "contato", id: contact.id });
     setAddingContact(false);
   }
 
-  function applyRealizedDefaults() {
-    const place = places.find((p) => p.id === placeId);
-    if (!place) return;
-    const validDate = /^\d{4}-\d{2}-\d{2}$/.test(dataValue);
-    const parsed = valor.trim() === "" ? null : Number(valor);
-    const suggestion = resolveRealizedDefaults(
-      { data: validDate ? dataValue : date, valor_previsto: parsed !== null && Number.isFinite(parsed) ? parsed : null },
-      place
-    );
-    if (valor.trim() === "" && suggestion.valor !== null) setValor(String(suggestion.valor));
-    if (!dueDate && validDate && suggestion.dataPrevista) setDueDate(suggestion.dataPrevista);
-    if (!responsibleType && !responsibleId) {
-      setResponsibleType("local");
-      setResponsibleId(place.id);
-    }
-  }
-
   function handleStatusChange(newStatus: ShiftStatus) {
-    if (newStatus === "realizado" && status !== "realizado") applyRealizedDefaults();
+    if (hasPaymentHistory) return;
+    if (newStatus === "realizado" && status !== "realizado" && !showPlaceForm &&
+        valor.trim() === "" && currentPlace?.valor_padrao != null) {
+      setValue({ valor: String(currentPlace.valor_padrao), source: "local" });
+    }
     setStatus(newStatus);
     if (newStatus !== "cancelado") {
       setConfirmCancel(false);
@@ -1311,9 +1452,9 @@ function Form({
         aria-label={shift ? "Editar plantão" : "Novo plantão"}
         onKeyDown={(event) => {
           if (event.key === "Escape" && !busy) {
+            event.preventDefault();
             event.stopPropagation();
-            if (confirmDiscard) setConfirmDiscard(false);
-            else close();
+            close();
           }
           if (event.key === "Tab") {
             const controls = Array.from(
@@ -1340,6 +1481,13 @@ function Form({
             setError("Salve o turno ou feche o cadastro de turno antes de continuar.");
             return;
           }
+          // Sugestão oculta não é salva às cegas. Com um local sendo cadastrado,
+          // a sugestão do local anterior é descartada logo abaixo.
+          if (!retry && blindSuggestion && !(showPlaceForm && value.source === "local")) {
+            setError(reviewValueMessage);
+            document.getElementById("shift-valor-mostrar")?.focus();
+            return;
+          }
           if (isBecomingCanceled && !confirmCancel) {
             setConfirmCancel(true);
             return;
@@ -1353,13 +1501,19 @@ function Form({
               throw new Error("Não foi possível salvar o local. Confira os dados e tente novamente.");
             }
             if (pendingPlace) {
+              // O valor automático era do local anterior: vale o padrão do novo.
+              if (value.source === "local") data.set("valor_previsto", "");
               applyPendingPlace(data, pendingPlace);
               if (data.has("template_id")) data.set("template_id", "");
             }
             await save(data, canRepeat ? extraDates : [], pendingPlace);
           });
         }}
-        className="max-h-folha overflow-y-auto w-full max-w-md rounded-t-2xl border border-border bg-card p-5 sm:p-6 shadow-xl text-card-foreground sm:rounded-2xl pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+        className={cn(
+          "max-h-folha overflow-y-auto w-full max-w-md rounded-t-2xl border border-border bg-card px-5 pt-5 sm:px-6 sm:pt-6 shadow-xl text-card-foreground sm:rounded-2xl",
+          // O navegador rola o campo em foco para cima do rodapé fixo.
+          pinFooter && "scroll-pb-32"
+        )}
         style={viewportKeyboard ? { maxHeight: `${viewportKeyboard.height}px` } : undefined}
       >
         {/* Mobile handle indicator */}
@@ -1493,11 +1647,13 @@ function Form({
               </div>
             )}
             {showPlaceForm && (
-              <InlinePlaceForm
-                onCreated={handlePlaceCreated}
-                onSubmitReady={(submit) => { submitPendingPlaceRef.current = submit; }}
-                onCancel={places.length > 0 ? () => setAddingPlace(false) : undefined}
-              />
+              <div onChangeCapture={() => setFirstPlaceEdited(true)}>
+                <InlinePlaceForm
+                  onCreated={handlePlaceCreated}
+                  onSubmitReady={(submit) => { submitPendingPlaceRef.current = submit; }}
+                  onCancel={places.length > 0 ? () => setAddingPlace(false) : undefined}
+                />
+              </div>
             )}
           </div>
 
@@ -1535,6 +1691,9 @@ function Form({
               />
             </div>
           </div>
+          <p aria-live="polite" className={shiftSpan ? "text-xs font-semibold text-muted-foreground" : "sr-only"}>
+            {shiftSpan}
+          </p>
 
           </div>
 
@@ -1543,38 +1702,59 @@ function Form({
 
           <div className="grid gap-1.5 text-sm font-medium text-foreground">
             <label htmlFor="shift-valor">Valor do plantão (R$)</label>
-            <Input
-              name="valor_previsto"
-              type="number"
-              id="shift-valor"
-              min="0"
-              step="0.01"
-              placeholder="0,00"
-              value={valor}
-              onChange={(event) => setValor(event.target.value)}
-            />
+            {valueMasked && (
+              <div className="flex min-h-[44px] items-center justify-between gap-2 rounded-lg border border-input bg-muted/30 pl-3.5">
+                <span className="text-muted-foreground">
+                  <span aria-hidden="true">R$ ••••</span>
+                  <span className="sr-only">Valor oculto</span>
+                </span>
+                <button
+                  type="button"
+                  id="shift-valor-mostrar"
+                  onClick={revealValue}
+                  className="inline-flex min-h-[44px] cursor-pointer touch-manipulation items-center rounded-lg px-3 text-sm font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  Mostrar e editar
+                </button>
+              </div>
+            )}
+            {/* Escondido, o campo continua no formulário e é enviado. */}
+            <div
+              className={cn(
+                valueMasked && "hidden",
+                // Antes da hidratação o CSS já segura o valor com o olho fechado.
+                !revealed && valor !== "" && "[html[data-ocultar-valores=true]_&]:invisible"
+              )}
+            >
+              <Input
+                name="valor_previsto"
+                type="number"
+                id="shift-valor"
+                min="0"
+                step="0.01"
+                placeholder="0,00"
+                value={valor}
+                onChange={(event) => setValue({ valor: event.target.value, source: "digitado" })}
+              />
+            </div>
+            {value.source === "local" && valor !== "" && (
+              <p className="text-xs font-normal text-muted-foreground">
+                {showPlaceForm
+                  ? "Ao salvar, vale o valor padrão do novo local."
+                  : `Sugestão do local: ${currentPlace?.nome ?? "selecionado"}`}
+              </p>
+            )}
+            {placeOffer !== null && (
+              <button
+                type="button"
+                onClick={() => setValue({ valor: String(placeOffer), source: "local" })}
+                className="inline-flex min-h-[44px] w-fit cursor-pointer touch-manipulation items-center gap-1 rounded-lg px-2 text-left text-sm font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                Usar padrão do local (<span className="valor-sensivel">{formatMoneyShort(placeOffer)}</span>)
+              </button>
+            )}
           </div>
 
-          {templateState === "ready" && !showPlaceForm && (
-            <div className="grid gap-2">
-              <button type="button" aria-expanded={creatingTemplate} className="min-h-11 justify-self-start text-sm font-semibold text-primary" onClick={() => setCreatingTemplate(!creatingTemplate)}>
-                {creatingTemplate ? "Fechar cadastro de turno" : "Salvar estes dados como turno"}
-              </button>
-              {creatingTemplate && (
-                <div className="grid gap-3 rounded-xl border p-3">
-                  <label className="grid gap-1 text-sm">Nome do turno
-                    <Input maxLength={50} value={templateName} placeholder="Ex.: UTI Noite" onChange={(event) => setTemplateName(event.target.value)} />
-                  </label>
-                  <label className="grid gap-1 text-sm">Cor no calendário
-                    <Select value={templateColor} onChange={(event) => setTemplateColor(event.target.value as TemplateColor)}>
-                      {Object.keys(templateColors).map((color) => <option key={color} value={color}>{color[0].toUpperCase() + color.slice(1)}</option>)}
-                    </Select>
-                  </label>
-                  <Button type="button" variant="outline" className="min-h-11" onClick={() => void run(saveTemplate)}>Salvar turno</Button>
-                </div>
-              )}
-            </div>
-          )}
           {status === "realizado" && (
             <div className="grid gap-4 rounded-xl border border-border/70 bg-muted/20 p-3.5 sm:p-4">
               <p className="text-xs leading-relaxed text-muted-foreground">
@@ -1600,8 +1780,7 @@ function Form({
               required={!pendingPlaceWillPay}
               onChange={(event) => {
                 const nextType = event.target.value as "" | "local" | "contato";
-                setResponsibleType(nextType);
-                setResponsibleId("");
+                setChosenPayer({ type: nextType, id: "" });
                 setAddingContact(nextType === "contato" && contacts.length === 0);
               }}
             >
@@ -1621,7 +1800,7 @@ function Form({
               value={responsibleId}
               required={!pendingPlaceWillPay}
               disabled={!responsibleType}
-              onChange={(event) => setResponsibleId(event.target.value)}
+              onChange={(event) => setChosenPayer({ type: responsibleType, id: event.target.value })}
             >
               <option value="">
                 {responsibleType ? "Selecione..." : "Escolha o tipo primeiro"}
@@ -1643,8 +1822,7 @@ function Form({
             <button
               type="button"
               onClick={() => {
-                setResponsibleType("contato");
-                setResponsibleId("");
+                setChosenPayer({ type: "contato", id: "" });
                 setAddingContact(true);
               }}
               className="inline-flex min-h-[44px] w-fit cursor-pointer touch-manipulation items-center rounded-lg px-2 text-sm font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -1665,8 +1843,10 @@ function Form({
             <div
               role="radiogroup"
               aria-label="Situação do plantão"
-              className="grid grid-cols-3 gap-2"
+              aria-disabled={hasPaymentHistory}
+              className="grid grid-cols-3 gap-2 [&_button:disabled]:cursor-not-allowed [&_button:disabled]:opacity-50"
               onKeyDown={(e) => {
+                if (hasPaymentHistory) return;
                 if (e.key === "ArrowRight" || e.key === "ArrowDown") {
                   e.preventDefault();
                   const options: ShiftStatus[] = ["agendado", "realizado", "cancelado"];
@@ -1689,6 +1869,7 @@ function Form({
               <button
                 type="button"
                 role="radio"
+                disabled={hasPaymentHistory}
                 aria-checked={status === "agendado"}
                 tabIndex={status === "agendado" ? 0 : -1}
                 onClick={() => handleStatusChange("agendado")}
@@ -1723,6 +1904,7 @@ function Form({
               <button
                 type="button"
                 role="radio"
+                disabled={hasPaymentHistory}
                 aria-checked={status === "cancelado"}
                 tabIndex={status === "cancelado" ? 0 : -1}
                 onClick={() => handleStatusChange("cancelado")}
@@ -1740,7 +1922,9 @@ function Form({
 
             <div className="rounded-lg bg-muted/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
               {status === "agendado" && "O plantão ainda vai acontecer conforme o planejamento."}
-              {status === "realizado" && "O plantão aconteceu e gera previsão de repasse financeiro."}
+              {status === "realizado" && (hasPaymentHistory
+                ? "Este plantão tem histórico de pagamentos. Mesmo após um estorno, ele deve continuar como realizado e não pode ser excluído."
+                : "O plantão aconteceu e gera previsão de repasse financeiro.")}
               {status === "cancelado" && "O plantão não aconteceu e não gerará previsão de repasse financeiro."}
             </div>
           </div>
@@ -1769,104 +1953,101 @@ function Form({
           </div>
         )}
 
-        {canRepeat && !retry && (
-          <fieldset disabled={busy} className="mt-5 border-t border-border pt-4">
+        {(canSaveTemplate || (canRepeat && !retry)) && (
+          <div className="mt-4 border-t border-border/60 pt-2">
             <button
               type="button"
-              id="repeat-toggle"
-              aria-expanded={repeatOpen}
-              aria-controls="repeat-panel"
-              onClick={() => setRepeatOpen((value) => !value)}
+              aria-expanded={showMore}
+              aria-controls="shift-more-options"
+              onClick={() => {
+                if (showMore) setCreatingTemplate(false);
+                setMoreOpen(!showMore);
+              }}
               className="flex min-h-[44px] w-full cursor-pointer touch-manipulation items-center justify-between gap-2 rounded-lg text-left text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <span>
-                Repetir em outras datas
-                {extraDates.length > 0 && (
+                Mais opções
+                {canRepeat && extraDates.length > 0 && (
                   <span className="ml-2 rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">
-                    {extraDates.length}
+                    {extraDates.length} {extraDates.length === 1 ? "data extra" : "datas extras"}
                   </span>
                 )}
               </span>
-              {repeatOpen ? (
+              {showMore ? (
                 <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               ) : (
                 <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               )}
             </button>
-            <div
-              id="repeat-panel"
-              role="region"
-              aria-labelledby="repeat-toggle"
-              className={cn(
-                "grid transition-[grid-template-rows,opacity] duration-[190ms] ease-out motion-reduce:transition-none",
-                repeatOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+            <div id="shift-more-options" hidden={!showMore}>
+              {showMore && (
+                <div className="grid gap-3 pt-2">
+                  {canSaveTemplate && (
+                    <fieldset disabled={busy || locked} className="grid gap-2">
+                      <button type="button" aria-expanded={creatingTemplate} className="min-h-11 justify-self-start text-sm font-semibold text-primary" onClick={() => setCreatingTemplate(!creatingTemplate)}>
+                        {creatingTemplate ? "Fechar cadastro de turno" : "Salvar estes dados como turno"}
+                      </button>
+                      {creatingTemplate && (
+                        <div className="grid gap-3 rounded-xl border p-3">
+                          <label className="grid gap-1 text-sm">Nome do turno
+                            <Input maxLength={50} value={templateName} placeholder="Ex.: UTI Noite" onChange={(event) => setTemplateName(event.target.value)} />
+                          </label>
+                          <label className="grid gap-1 text-sm">Cor no calendário
+                            <Select value={templateColor} onChange={(event) => setTemplateColor(event.target.value as TemplateColor)}>
+                              {Object.keys(templateColors).map((color) => <option key={color} value={color}>{color[0].toUpperCase() + color.slice(1)}</option>)}
+                            </Select>
+                          </label>
+                          <Button type="button" variant="outline" className="min-h-11" onClick={() => void run(saveTemplate)}>Salvar turno</Button>
+                        </div>
+                      )}
+                    </fieldset>
+                  )}
+                {canRepeat && !retry && (
+                  <fieldset disabled={busy} className="border-t border-border pt-2">
+                    <button
+                      type="button"
+                      id="repeat-toggle"
+                      aria-expanded={repeatOpen}
+                      aria-controls="repeat-panel"
+                      onClick={() => setRepeatOpen((value) => !value)}
+                      className="flex min-h-[44px] w-full cursor-pointer touch-manipulation items-center justify-between gap-2 rounded-lg text-left text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      <span>
+                        Repetir em outras datas
+                        {extraDates.length > 0 && (
+                          <span className="ml-2 rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">
+                            {extraDates.length}
+                          </span>
+                        )}
+                      </span>
+                      {repeatOpen ? (
+                        <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                      ) : (
+                        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                      )}
+                    </button>
+                    <div
+                      id="repeat-panel"
+                      role="region"
+                      aria-labelledby="repeat-toggle"
+                      className={cn(
+                        "grid transition-[grid-template-rows,opacity] duration-[190ms] ease-out motion-reduce:transition-none",
+                        repeatOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                      )}
+                    >
+                      <div className="overflow-hidden" inert={!repeatOpen}>
+                        <RepeatDatesPicker
+                          mainDate={dataValue}
+                          selected={extraDates}
+                          onChange={setExtraDates}
+                          max={MAX_BULK_DATES}
+                        />
+                      </div>
+                    </div>
+                  </fieldset>
+                )}
+                </div>
               )}
-            >
-              <div className="overflow-hidden" inert={!repeatOpen}>
-                <RepeatDatesPicker
-                  mainDate={dataValue}
-                  selected={extraDates}
-                  onChange={setExtraDates}
-                  max={MAX_BULK_DATES}
-                />
-              </div>
-            </div>
-          </fieldset>
-        )}
-
-        {isBecomingCanceled && confirmCancel && (
-          <div
-            role="alert"
-            className="mt-4 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-destructive animate-in fade-in duration-200"
-          >
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="size-5 shrink-0 mt-0.5 text-destructive" />
-              <div className="space-y-1">
-                <p className="text-sm font-semibold text-destructive">
-                  Confirmar cancelamento do plantão?
-                </p>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Marcar como cancelado indica que o plantão não foi realizado. Nenhuma obrigação financeira ou recebimento será gerado.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {error && (
-          <p role="alert" className="mt-4 text-sm font-medium text-destructive">
-            {error}
-          </p>
-        )}
-
-        {confirmDiscard && (
-          <div
-            role="alert"
-            className="mt-4 rounded-xl border border-destructive/30 bg-destructive/10 p-4 animate-in fade-in duration-200 motion-reduce:animate-none"
-          >
-            <p className="text-sm font-semibold text-destructive">Descartar alterações?</p>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              O que você preencheu neste formulário será perdido.
-            </p>
-            <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button
-                type="button"
-                variant="destructive"
-                disabled={busy}
-                onClick={discardAndClose}
-                className="min-h-[44px] w-full sm:w-auto"
-              >
-                Descartar
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                ref={keepEditingRef}
-                onClick={() => setConfirmDiscard(false)}
-                className="min-h-[44px] w-full sm:w-auto"
-              >
-                Continuar editando
-              </Button>
             </div>
           </div>
         )}
@@ -1903,8 +2084,8 @@ function Form({
           </div>
         )}
 
-        <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-          {shift ? (
+        {shift && !hasPaymentHistory && (
+          <div className="mt-5 flex">
             <Button
               type="button"
               variant="destructive"
@@ -1916,11 +2097,46 @@ function Form({
               <Trash2 className="size-4" />
               <span>Excluir plantão</span>
             </Button>
-          ) : (
-            <span className="hidden sm:inline-block" />
+          </div>
+        )}
+
+        {/* Rodapé fixo: salvar sempre à mão, sem ficar sobre os campos. */}
+        <div
+          className={cn(
+            "z-10 -mx-5 mt-4 border-t border-border bg-card px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6",
+            pinFooter && "sticky bottom-0"
+          )}
+        >
+          {isBecomingCanceled && confirmCancel && (
+            <div
+              role="alert"
+              className="mb-3 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-destructive animate-in fade-in duration-200"
+            >
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="size-5 shrink-0 mt-0.5 text-destructive" />
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-destructive">
+                    Confirmar cancelamento do plantão?
+                  </p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Marcar como cancelado indica que o plantão não foi realizado. Nenhuma obrigação financeira ou recebimento será gerado.
+                  </p>
+                </div>
+              </div>
+            </div>
           )}
 
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
+          {error && (
+            <p role="alert" className="mb-3 max-h-24 overflow-y-auto text-sm font-medium text-destructive">
+              {error}
+            </p>
+          )}
+
+          {backGuard.confirmDiscard && (
+            <DiscardPrompt onKeepEditing={backGuard.keepEditing} onDiscard={backGuard.discard} />
+          )}
+
+          <div className="grid grid-cols-[1fr_2fr] gap-2 sm:flex sm:justify-end">
             {isBecomingCanceled && confirmCancel ? (
               <>
                 <Button

@@ -359,7 +359,7 @@ export default function HistoryView({
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-border bg-muted/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     <tr>
-                      <th className="px-4 py-3">Data</th>
+                      <th className="px-4 py-3">Data do plantão</th>
                       <th className="px-4 py-3">Local</th>
                       <th className="px-4 py-3">Status</th>
                       <th className="px-4 py-3 text-right">Previsto</th>
@@ -384,7 +384,7 @@ export default function HistoryView({
                                 href={`/calendario/plantao/${shift.id}`}
                                 className="hover:text-foreground hover:underline transition-colors"
                               >
-                                {date(obligation?.data_prevista ?? shift.data)}
+                                {date(shift.data)}
                               </Link>
                             </td>
                             <td className="px-4 py-3.5 font-medium text-foreground">
@@ -440,7 +440,7 @@ export default function HistoryView({
                             <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                               <span className="inline-flex items-center gap-1">
                                 <Calendar className="size-3.5 shrink-0" />
-                                <span>{date(obligation?.data_prevista ?? shift.data)}</span>
+                                <span>{date(shift.data)}</span>
                               </span>
                               <span>·</span>
                               <span className="inline-flex items-center gap-1">

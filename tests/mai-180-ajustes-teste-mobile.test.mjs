@@ -52,11 +52,14 @@ test("isShiftFormDirty: datas extras, retentativa de lote e subformulario contam
 });
 
 test("formulario de plantao: confirmacao propria, sem confirm() nativo para descartar", () => {
-  assert.match(calendar, /Descartar alterações\?/);
-  assert.match(calendar, />\s*Descartar\s*<\/Button>/);
-  assert.match(calendar, />\s*Continuar editando\s*<\/Button>/);
+  const prompt = read("src/components/ui/discard-prompt.tsx");
+  assert.match(prompt, /Descartar alterações\?/);
+  assert.match(prompt, />\s*Descartar\s*<\/Button>/);
+  assert.match(prompt, />\s*Continuar editando\s*<\/Button>/);
   assert.match(calendar, /isShiftFormDirty\(/);
-  assert.match(calendar, /useBackGuard\(dirty/);
+  assert.match(calendar, /useFormBackGuard\(\{ open: true, dirty, busy, onClose: discardAndClose \}\)/);
+  assert.match(calendar, /const close = backGuard\.requestClose/);
+  assert.match(calendar, /<DiscardPrompt onKeepEditing=\{backGuard\.keepEditing\} onDiscard=\{backGuard\.discard\} \/>/);
   // clique fora passa pelo mesmo close() com confirmacao
   assert.match(calendar, /event\.target === event\.currentTarget/);
   // Descartar real e o unico caminho que chama o close do pai (que cancela as chaves)
@@ -133,4 +136,32 @@ test("Registrar desabilitado explica o que falta (aria-live + aria-describedby)"
   assert.match(payments, /id="inline-submit-hint"/);
   assert.match(payments, /aria-live="polite"/);
   assert.match(payments, /Informe o valor e a data do pagamento\./);
+});
+
+test("o + da Agenda não empilha outra cópia da mesma página a cada abertura", () => {
+  const shell = read("src/components/ui/app-shell.tsx");
+  const links = shell.match(/<Link\b[^>]*href="\/calendario\?novo=1"[^>]*>/g) ?? [];
+  assert.equal(links.length, 2);
+  for (const link of links) assert.match(link, /replace=\{pathname === "\/calendario"\}/);
+  assert.match(shell, /if \(pathname === "\/calendario"\) router\.replace\("\/calendario\?novo=1"/);
+});
+
+test("Histórico exibe a data do plantão nas duas telas e mantém a previsão no cálculo do atraso", () => {
+  const history = read("src/app/historico/history-view.tsx");
+  assert.equal(history.match(/\{date\(shift\.data\)\}/g)?.length, 2);
+  assert.doesNotMatch(history, /date\(obligation\?\.data_prevista \?\? shift\.data\)/);
+  assert.match(history, /isOverdue\(obligation\.data_prevista\)/);
+});
+
+test("pagamento estornado também impede cancelar, excluir ou repassar o plantão", () => {
+  const detail = read("src/app/calendario/plantao/[id]/page.tsx");
+  const dal = read("src/lib/payments/index.ts").split("function hasPaymentForObligation")[1].split("function listPayments")[0];
+  assert.match(dal, /\.eq\("user_id", userId\)\.eq\("obligation_id", obligationId\)\.limit\(1\)/);
+  assert.doesNotMatch(dal, /registrado|\.eq\("status"/);
+  assert.match(detail, /canRepassShift\(detail\.payments\.length > 0\)/);
+  assert.match(detail, /if \(detail\.payments\.length > 0\) return;/);
+  assert.doesNotMatch(detail, /Cancele os pagamentos primeiro/);
+  assert.match(calendar, /hasPaymentForObligation\(obligation\.id\)/);
+  assert.match(calendar, /if \(hasPaymentHistory\) return;/);
+  assert.match(calendar, /shift && !hasPaymentHistory &&/);
 });

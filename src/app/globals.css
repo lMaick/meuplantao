@@ -275,20 +275,23 @@ html[data-twa="true"] [data-twa-hide="true"] {
 
 /* Esconder valores: o botão de olho liga data-ocultar-valores no <html>.
    Marque só o elemento que mostra o dinheiro com .valor-sensivel. */
-.valor-sensivel {
-  transition: filter 150ms ease-out;
-}
-
 html[data-ocultar-valores="true"] .valor-sensivel {
-  filter: blur(7px);
+  position: relative;
+  visibility: hidden;
   user-select: none;
   -webkit-user-select: none;
+  transition: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .valor-sensivel {
-    transition: none;
-  }
+/* Mascarar desde a primeira pintura, sem expor dígitos durante uma transição. */
+html[data-ocultar-valores="true"] .valor-sensivel::after {
+  content: "R$ ••••";
+  visibility: visible;
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 /* Escala do mês em PDF: a folha só existe na impressão. Com a janela de

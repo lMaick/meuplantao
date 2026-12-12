@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PageTour } from "@/components/tour/page-tour";
 import { WelcomeFlow } from "@/components/tour/welcome-flow";
@@ -25,6 +26,7 @@ function announceTourDone() {
  * e, em seguida, as dicas da tela. Quem já usa o app vê só as dicas, uma vez.
  */
 export function DashboardGuide({ ready, isNewUser }: { ready: boolean; isNewUser: boolean }) {
+  const router = useRouter();
   const [phase, setPhase] = useState<"idle" | "welcome" | "tour" | "novidades">("idle");
   const [forceTour, setForceTour] = useState(false);
   const decided = useRef(false);
@@ -58,13 +60,22 @@ export function DashboardGuide({ ready, isNewUser }: { ready: boolean; isNewUser
     }
   }, []);
 
+  const handleCreateFirstShift = useCallback(() => {
+    const storage = browserStorage();
+    markTourDone(storage, WELCOME_ID);
+    markTourDone(storage, "inicio");
+    markTourDone(storage, "novidades");
+    setPhase("idle");
+    router.push("/calendario?novo=1");
+  }, [router]);
+
   // As dicas do Início já incluem o olho e o diamante: as novidades não repetem.
   const handleTourDone = useCallback(() => {
     markTourDone(browserStorage(), "novidades");
     announceTourDone();
   }, []);
 
-  if (phase === "welcome") return <WelcomeFlow onDone={handleWelcomeDone} />;
+  if (phase === "welcome") return <WelcomeFlow onDone={handleWelcomeDone} onCreateFirstShift={handleCreateFirstShift} />;
   if (phase === "tour") return <PageTour id="inicio" steps={TOURS.inicio} force={forceTour} onFinish={handleTourDone} />;
   if (phase === "novidades") return <PageTour id="novidades" steps={TOURS.novidades} onFinish={announceTourDone} />;
   return null;

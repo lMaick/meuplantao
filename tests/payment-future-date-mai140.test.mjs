@@ -118,8 +118,11 @@ describe("MAI-140: pagamento recebido nao aceita data futura (America/Bahia)", (
 
   test("7. dashboard nao contabiliza recebimento futuro como quitado", () => {
     const dashboard = fs.readFileSync(path.join(ROOT, "src", "components", "dashboard", "dashboard.tsx"), "utf8");
-    assert.match(dashboard, /payment\.data_pagamento > today/);
-    assert.match(dashboard, /nao conta como quitado/);
+    const filters = fs.readFileSync(path.join(ROOT, "src", "lib", "finance-filters", "index.ts"), "utf8");
+    assert.match(filters, /payment\.data_pagamento > today/);
+    assert.match(dashboard, /receivedInPeriod\([\s\S]*?\.total/);
+    assert.match(dashboard, /paymentsHref\("recebidos"\)/);
+    assert.match(UI, /receivedInPeriod\(payments, obligations, shifts, today, period, placeId\)/);
     // payments-page e historico derivam recebido do saldo da view (quitados).
     assert.match(UI, /expected - balance/);
   });

@@ -143,10 +143,11 @@ function HeaderGreeting() {
 /** Foto do perfil (se a pessoa escolheu uma) ou o símbolo do MeuPlantão. */
 function HeaderMark() {
   const photo = useProfilePhoto();
-  if (photo) return <ProfileAvatar photo={photo} className="size-9 shrink-0 ring-2 ring-primary/30" />;
+  const [logoFailed, setLogoFailed] = useState(false);
+  if (photo || logoFailed) return <ProfileAvatar photo={photo} className="size-9 shrink-0 ring-2 ring-primary/30" />;
   return (
     <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-xl bg-white shadow-md shadow-emerald-500/20 ring-1 ring-border/60">
-      <Image src={BRAND_LOGO_SRC} alt="" width={36} height={36} sizes="36px" className="size-9 object-contain" priority />
+      <Image src={BRAND_LOGO_SRC} onError={() => setLogoFailed(true)} alt="" width={36} height={36} sizes="36px" className="size-9 object-contain" priority />
     </span>
   );
 }
@@ -195,7 +196,8 @@ function AppShellInner({ children }: { children: ReactNode }) {
       setPaywallOpen(true);
       return;
     }
-    router.push("/calendario?novo=1");
+    if (pathname === "/calendario") router.replace("/calendario?novo=1", { scroll: false });
+    else router.push("/calendario?novo=1");
   };
 
   // Close drawer on Escape key and prevent background scroll when open
@@ -253,6 +255,8 @@ function AppShellInner({ children }: { children: ReactNode }) {
         <nav className="flex flex-1 flex-col gap-1.5 min-h-0" aria-label="Navegação principal">
           <Link
             href="/calendario?novo=1"
+            replace={pathname === "/calendario"}
+            scroll={pathname !== "/calendario"}
             onClick={handleNewShift}
             data-tour="nav-novo"
             aria-label={blocked ? (isTwa ? "Novo plantão (modo leitura)" : "Novo plantão (assinatura necessária)") : "Cadastrar novo plantão"}
@@ -422,6 +426,8 @@ function AppShellInner({ children }: { children: ReactNode }) {
               <Link
                 key="novo"
                 href="/calendario?novo=1"
+                replace={pathname === "/calendario"}
+                scroll={pathname !== "/calendario"}
                 onClick={handleNewShift}
                 data-tour="nav-novo"
                 aria-label={blocked ? (isTwa ? "Novo plantão (modo leitura)" : "Novo plantão (assinatura necessária)") : "Cadastrar novo plantão"}

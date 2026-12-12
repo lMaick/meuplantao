@@ -27,11 +27,11 @@ export default async function CadastroPage({ searchParams }: { searchParams: Pro
         <AuthForm mode="signup" next={next} authOrigin={authOrigin} />
         <p className="text-center text-xs text-muted-foreground leading-relaxed">
           Ao criar sua conta, você concorda com nossos{" "}
-          <Link href="/termos" className="font-medium text-foreground underline underline-offset-4">
+          <Link href="/termos" className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center font-medium text-foreground underline underline-offset-4">
             Termos de Uso
           </Link>{" "}
           e{" "}
-          <Link href="/privacidade" className="font-medium text-foreground underline underline-offset-4">
+          <Link href="/privacidade" className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center font-medium text-foreground underline underline-offset-4">
             Política de Privacidade
           </Link>
           .
@@ -40,7 +40,7 @@ export default async function CadastroPage({ searchParams }: { searchParams: Pro
           Já tem uma conta?{" "}
           <Link
             href={`/login?next=${encodeURIComponent(next)}`}
-            className="font-medium text-foreground underline underline-offset-4"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center font-medium text-foreground underline underline-offset-4"
           >
             Entrar
           </Link>
@@ -49,13 +49,13 @@ export default async function CadastroPage({ searchParams }: { searchParams: Pro
           aria-label="Informações públicas"
           className="flex flex-wrap justify-center gap-x-4 gap-y-2 border-t pt-4 text-xs text-muted-foreground"
         >
-          <Link href="/privacidade" className="underline underline-offset-4">
+          <Link href="/privacidade" className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center underline underline-offset-4">
             Privacidade
           </Link>
-          <Link href="/termos" className="underline underline-offset-4">
+          <Link href="/termos" className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center underline underline-offset-4">
             Termos
           </Link>
-          <Link href="/suporte" className="underline underline-offset-4">
+          <Link href="/suporte" className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center underline underline-offset-4">
             Suporte
           </Link>
         </nav>
