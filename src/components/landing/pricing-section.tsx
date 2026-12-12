@@ -57,7 +57,7 @@ export function PricingSection() {
                 href="/cadastro"
                 className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-2 text-center text-sm font-bold text-emerald-950 hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300 motion-safe:transition-colors motion-safe:duration-200"
               >
-                Começar teste grátis
+                Começar meu teste grátis
                 <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
               </Link>
             </div>

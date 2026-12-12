@@ -98,6 +98,7 @@ export interface CspBuildEnv {
   NEXT_PUBLIC_SENTRY_DSN?: string;
   NODE_ENV?: string;
   CSP_ENFORCE?: string;
+  NEXT_PUBLIC_GA_MEASUREMENT_ID?: string;
 }
 
 export interface CspHeader {
@@ -112,7 +113,7 @@ export function shouldEnforceCsp(env: CspBuildEnv = process.env): boolean {
 }
 
 /** Monta o valor canônico da política (usado em ambos os modos). */
-export function buildCspValue(env: CspBuildEnv = process.env): string {
+export function buildCspValue(env: CspBuildEnv = process.env, analyticsFrame = false): string {
   const scriptSrc = ["'self'", "'unsafe-inline'"];
   // Next.js dev (HMR/React Refresh) exige eval; produção nunca usa.
   if (!isProductionBuild(env as NodeJS.ProcessEnv)) scriptSrc.push("'unsafe-eval'");
@@ -124,11 +125,19 @@ export function buildCspValue(env: CspBuildEnv = process.env): string {
   const sentryOrigin = getSentryIngestOrigin(env as NodeJS.ProcessEnv);
   if (sentryOrigin && !connectSrc.includes(sentryOrigin)) connectSrc.push(sentryOrigin);
 
+  const imgSrc = ["'self'", "data:", "blob:"];
+  // A tag do Google só pode carregar na página dedicada à medição.
+  if (analyticsFrame && /^G-[A-Z0-9]{4,20}$/.test(env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() ?? "")) {
+    scriptSrc.push("https://www.googletagmanager.com");
+    imgSrc.push("https://www.googletagmanager.com", "https://*.google-analytics.com");
+    connectSrc.push("https://www.googletagmanager.com", "https://*.google-analytics.com", "https://*.google.com");
+  }
+
   const directives = [
     "default-src 'self'",
     `script-src ${scriptSrc.join(" ")}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    `img-src ${imgSrc.join(" ")}`,
     "font-src 'self' data:",
     `connect-src ${connectSrc.join(" ")}`,
     "frame-src 'self'",
@@ -157,10 +166,11 @@ export function buildCspEnforcingValue(env: CspBuildEnv = process.env): string {
  * somente sob `CSP_ENFORCE=true`. Os headers são avaliados no build
  * (routes-manifest); rollback = remover a flag e fazer redeploy.
  */
-export function getCspHeaders(env: CspBuildEnv = process.env): CspHeader[] {
-  const headers: CspHeader[] = [{ key: CSP_REPORT_ONLY_HEADER, value: buildCspValue(env) }];
+export function getCspHeaders(env: CspBuildEnv = process.env, analyticsFrame = false): CspHeader[] {
+  const value = buildCspValue(env, analyticsFrame);
+  const headers: CspHeader[] = [{ key: CSP_REPORT_ONLY_HEADER, value }];
   if (shouldEnforceCsp(env)) {
-    headers.push({ key: CSP_ENFORCING_HEADER, value: buildCspValue(env) });
+    headers.push({ key: CSP_ENFORCING_HEADER, value });
   }
   return headers;
 }

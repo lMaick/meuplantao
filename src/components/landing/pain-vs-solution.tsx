@@ -2,7 +2,7 @@ import { Check, X } from "lucide-react";
 
 export function PainVsSolution() {
   return (
-    <section id="como-funciona" className="py-16 md:py-24 bg-background border-b border-border/80">
+    <section className="py-16 md:py-24 bg-background border-b border-border/80">
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-2xl mx-auto mb-14">
           <span className="text-xs font-bold uppercase tracking-wider text-emerald-600">
@@ -71,7 +71,7 @@ export function PainVsSolution() {
             </div>
 
             <h3 className="mt-4 text-xl font-bold text-foreground">
-              Controle clínico com precisão cirúrgica
+              Com o MeuPlantão, cada repasse tem dono, data e valor.
             </h3>
 
             <ul className="mt-6 flex flex-col gap-4 text-sm text-muted-foreground flex-1">

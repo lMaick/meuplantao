@@ -3,6 +3,13 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { getCanonicalOrigin, isPreviewEnvironment, isProductionEnvironment } from "@/lib/config/site-url";
 import { safeNext } from "@/lib/auth/redirect";
+import { getMeasurementId } from "@/lib/analytics/campaign";
+import {
+  ANALYTICS_CONSENT_COOKIE,
+  GOOGLE_SIGNUP_ATTEMPT_COOKIE,
+  GOOGLE_SIGNUP_RECEIPT_COOKIE,
+  isNewSignup,
+} from "@/lib/analytics/registration";
 
 /**
  * MAI-139: em produção e previews Vercel os redirects do callback usam
@@ -42,8 +49,22 @@ export async function GET(request: NextRequest) {
   const response = NextResponse.redirect(new URL(next, base));
   const supabase = createServerClient(config.url, config.key, { cookies: { getAll: () => request.cookies.getAll(), setAll: (cookies) => cookies.forEach(({ name, value, options }) => { request.cookies.set(name, value); response.cookies.set(name, value, options); }) } });
   try {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (error) return handleAuthError("oauth");
+
+    const attempt = request.cookies.get(GOOGLE_SIGNUP_ATTEMPT_COOKIE);
+    if (attempt) {
+      const options = { path: "/", sameSite: "lax" as const, secure: new URL(base).protocol === "https:" };
+      response.cookies.set(GOOGLE_SIGNUP_ATTEMPT_COOKIE, "", { ...options, maxAge: 0 });
+      if (
+        !isRecovery &&
+        getMeasurementId() &&
+        request.cookies.get(ANALYTICS_CONSENT_COOKIE)?.value === "granted" &&
+        isNewSignup(data?.user, "google", Number(attempt.value))
+      ) {
+        response.cookies.set(GOOGLE_SIGNUP_RECEIPT_COOKIE, "google", { ...options, maxAge: 120 });
+      }
+    }
   } catch {
     return handleAuthError("oauth");
   }

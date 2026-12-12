@@ -15,17 +15,14 @@ export function LandingFooter() {
       <div className="mx-auto max-w-5xl px-4 pt-16 pb-12 sm:px-6 lg:px-8">
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-emerald-900 to-slate-900 p-8 sm:p-12 text-center border border-emerald-800/50 shadow-xl">
           <h2 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            Pronto para colocar ordem nos seus repasses?
+            Pronto para saber quanto você tem para receber?
           </h2>
-          <p className="mx-auto mt-4 max-w-2xl text-base sm:text-lg text-emerald-100/90 leading-relaxed">
-            Junte-se a profissionais de saúde que organizam escalas e repasses sem depender de planilhas confusas.
-          </p>
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link
               href="/cadastro"
               className="flex h-12 w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-emerald-500 px-8 text-base font-bold text-emerald-950 shadow-md transition-all hover:bg-emerald-400 active:scale-98"
             >
-              Criar Conta Gratuita Agora
+              Começar meu teste grátis
               <ArrowRight className="size-5" />
             </Link>
             <Link
@@ -35,6 +32,9 @@ export function LandingFooter() {
               Já sou cadastrado
             </Link>
           </div>
+          <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-emerald-100" data-twa-hide="true">
+            30 dias grátis, sem cartão. Seus registros continuam disponíveis depois do teste.
+          </p>
         </div>
 
         {/* Footer Navigation */}

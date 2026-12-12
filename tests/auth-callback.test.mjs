@@ -45,6 +45,40 @@ test("callback exchanges code, persists auth cookies, and redirects to safe next
   assert.match(response.headers.get("set-cookie"), /sb-access-token=session/);
 });
 
+test("callback emite recibo curto só para um cadastro Google novo, autorizado e iniciado na tela de cadastro", async () => {
+  const key = "NEXT_PUBLIC_GA_MEASUREMENT_ID";
+  const previous = process.env[key];
+  process.env[key] = "G-UNITTEST00";
+  try {
+    const now = Date.now();
+    let createdAt = new Date(now - 500).toISOString();
+    globalThis.callbackClient = { auth: { exchangeCodeForSession: async () => ({
+      data: { user: { created_at: createdAt, app_metadata: { provider: "google" }, identities: [{ provider: "google" }] } },
+      error: null,
+    }) } };
+    const callback = (cookie, next = "/dashboard") => GET(new NextRequest(
+      "http://localhost/auth/callback?code=ok&next=" + encodeURIComponent(next),
+      { headers: { cookie } },
+    ));
+    const attempt = "mp_google_signup_attempt=" + (now - 1000);
+    const accepted = attempt + "; mp_analytics_consent=granted";
+    const fresh = await callback(accepted);
+    assert.equal(fresh.headers.get("location"), "http://localhost/dashboard");
+    assert.equal(fresh.cookies.get("mp_google_signup_receipt").value, "google");
+    assert.equal(fresh.cookies.get("mp_google_signup_receipt").maxAge, 120);
+    assert.equal(fresh.cookies.get("mp_google_signup_attempt").maxAge, 0);
+
+    assert.equal((await callback(attempt + "; mp_analytics_consent=denied")).cookies.has("mp_google_signup_receipt"), false);
+    assert.equal((await callback("mp_analytics_consent=granted")).cookies.has("mp_google_signup_receipt"), false);
+    assert.equal((await callback(accepted, "/redefinir-senha")).cookies.has("mp_google_signup_receipt"), false);
+    createdAt = new Date(now - 5000).toISOString();
+    assert.equal((await callback(accepted)).cookies.has("mp_google_signup_receipt"), false);
+  } finally {
+    if (previous === undefined) delete process.env[key];
+    else process.env[key] = previous;
+  }
+});
+
 for (const [name, exchange] of [["provider failure", async () => ({ error: new Error("provider detail") })], ["exchange exception", async () => { throw new Error("network detail"); }]]) {
   test(`callback converts ${name} to a generic safe redirect`, async () => {
     globalThis.callbackClient = { auth: { exchangeCodeForSession: exchange } };

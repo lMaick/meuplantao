@@ -5,6 +5,8 @@ import "./globals.css";
 import { getSiteUrl } from "../lib/seo/site-url";
 import { AppShell } from "@/components/ui/app-shell";
 import { ThemeProvider } from "@/components/theme/theme-provider";
+import { MarketingAnalytics } from "@/components/analytics/marketing-analytics";
+import { getMeasurementId } from "@/lib/analytics/campaign";
 import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
 import { buildTwaBootstrapScript } from "@/lib/twa";
 
@@ -74,6 +76,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <ServiceWorkerRegister />
         <ThemeProvider>
           <AppShell>{children}</AppShell>
+          {getMeasurementId() && <MarketingAnalytics />}
         </ThemeProvider>
       </body>
     </html>

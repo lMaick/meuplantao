@@ -24,12 +24,18 @@ const faqs: FaqItem[] = [
   {
     question: "Serve apenas para médicos ou outros profissionais de saúde?",
     answer:
-      "O MeuPlantão atende perfeitamente médicos, enfermeiros, fisioterapeutas, biomédicos, dentistas e qualquer profissional autônomo que trabalhe com escalas e repasses em instituições de saúde.",
+      "O MeuPlantão atende médicos, enfermeiros, fisioterapeutas, biomédicos, dentistas e qualquer profissional autônomo que trabalhe com escalas e repasses em instituições de saúde.",
   },
   {
     question: "Como funciona o controle de pagamentos parciais e atrasos?",
     answer:
       "Ao cadastrar um plantão, você informa o valor e a data prevista de recebimento. Se o hospital repassar apenas uma parte, você registra o valor recebido e o saldo restante continua visível e contabilizado. Se a data prevista expirar e ainda houver saldo pendente, o app emite um alerta de atraso com o valor exato a ser cobrado.",
+  },
+  {
+    question: "Já uso planilha (ou outro app). Por que trocar?",
+    answer:
+      "Em uma planilha, você precisa configurar os alertas e o saldo. No MeuPlantão, o atraso e o valor que falta aparecem automaticamente, e a mensagem de cobrança já sai pronta. Teste 30 dias sem cartão e compare.",
+    hideInTwa: true,
   },
   {
     question: "Preciso baixar da App Store ou Google Play?",
