@@ -105,3 +105,24 @@ de `subscription_payments` (delete fisico proibido pelo invariante financeiro).
   `needs_review` e contadores (`reversed`, `active_payments`).
 - Sanitizacao central em `src/lib/observability` remove tokens, secrets, payer
   e payloads. Nenhum evento expoe email do pagador, cartao ou corpo bruto.
+
+## 6. Programa de indicação (MAI-189)
+
+- A função de indicação usa a concessão já existente para validar e registrar
+  o pagamento. O bônus e o limite também são gravados nessa mesma transação.
+- Reembolso e chargeback sinalizam os bônus concedidos pelo pagamento em
+  **Relatório e ajustes**. A conciliação continua descontando os dias
+  comprados. O administrador decide o que fazer com os dias de bônus.
+- O painel fica em /admin/indicacoes. A API de administração da autenticação
+  pode atribuir referral_admin: true nos metadados administrativos de uma
+  conta confirmada. Faça isso apenas quando o titular e o ambiente estiverem
+  definidos. A permissão vem da base de usuários em cada consulta ou ajuste.
+- O limite configurável fica em public.referral_settings. Alterar o limite
+  afeta os próximos pagamentos e não remove bônus concedidos.
+- Em uma prévia isolada, aplique as migrations no próprio banco, configure a
+  URL e as chaves desse banco e então use REFERRALS_ENABLED=true. Para usar
+  o checkout de teste, configure as credenciais de teste do Mercado Pago e
+  a URL de retorno da prévia. Use somente contas fictícias.
+- O roteiro tests/referral-program-real.sql roda no Supabase descartável
+  do CI. Ele confere vigências com pagamentos simulados, inclusive o fim do
+  teste de quem indicou, a sétima indicação, repetição e estorno.

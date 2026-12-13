@@ -43,6 +43,7 @@ interface MercadoPagoSearchResult {
     external_reference?: string;
     date_created?: string;
     date_approved?: string;
+    payer?: MercadoPagoPaymentPayload["payer"];
     transaction_amount?: number;
     preference_id?: string | null;
     metadata?: { user_id?: string; userId?: string; months?: number };
@@ -363,6 +364,7 @@ export async function POST(request: NextRequest) {
             months: valResult.months,
             validityDays: valResult.validityDays,
             amount: valResult.amount,
+            payerAccountId: p.payer?.id,
             status: p.status ?? "approved",
             checkoutId: valResult.checkoutId,
           });

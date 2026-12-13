@@ -218,6 +218,6 @@ select pg_temp.must(
   not (public.delete_account('00000000-0000-0000-0000-0000000000d1')->>'deleted')::boolean,
   'segunda exclusão não faz nada');
 
-select pg_temp.must((select contract_version from public.schema_contract where id = 1) = '1.7.0', 'contrato 1.7.0');
+select pg_temp.must((select contract_version from public.schema_contract where id = 1) = '1.8.0', 'contrato 1.8.0');
 
 rollback;

@@ -17,7 +17,7 @@ import {
   isBillingRateLimitEnabled,
 } from "@/lib/billing/rate-limit";
 import { captureError, captureRateLimitHit } from "@/lib/observability";
-import { proDaysRemainingUntil } from "@/lib/subscription/trial";
+import { calculateTrial } from "@/lib/subscription/trial";
 import { createAuthenticatedClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -109,9 +109,13 @@ export async function POST(request: NextRequest) {
       return fail(500, "Não foi possível confirmar sua assinatura agora. Tente novamente.");
     }
 
-    const isActivePro =
-      sub?.status === "active" && proDaysRemainingUntil(sub?.current_period_end) > 0;
-    if (!isActivePro) {
+    const trial = calculateTrial(
+      authData.user.created_at,
+      sub?.status,
+      new Date(),
+      sub?.current_period_end,
+    );
+    if (!trial.isActive) {
       return fail(
         403,
         "A leitura de PDF, foto e texto do WhatsApp com IA é exclusiva do plano Pro. Você pode importar planilhas Excel gratuitamente.",

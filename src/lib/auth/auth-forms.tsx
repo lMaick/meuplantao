@@ -14,7 +14,12 @@ import {
 
 type Mode = "login" | "signup";
 
-export function AuthForm({ mode, next = "/dashboard", authOrigin }: { mode: Mode; next?: string; authOrigin: string }) {
+export function AuthForm({ mode, next = "/dashboard", authOrigin, referralInvite }: {
+  mode: Mode;
+  next?: string;
+  authOrigin: string;
+  referralInvite?: string | null;
+}) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -37,6 +42,7 @@ export function AuthForm({ mode, next = "/dashboard", authOrigin }: { mode: Mode
         email,
         password,
         client: supabase.auth,
+        referralInvite,
       });
 
       if (result.status === "validation_error" || result.status === "auth_error") {

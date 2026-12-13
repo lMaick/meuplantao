@@ -163,7 +163,7 @@ export interface MinimalSupabaseAuthClient {
     data: { session?: unknown } | null;
     error: unknown;
   }>;
-  signUp: (credentials: { email: string; password: string }) => Promise<{
+  signUp: (credentials: { email: string; password: string; options?: { data: Record<string, unknown> } }) => Promise<{
     data: { session?: unknown } | null;
     error: unknown;
   }>;
@@ -174,6 +174,7 @@ export interface AuthSubmitParams {
   email: string;
   password: string;
   client: MinimalSupabaseAuthClient;
+  referralInvite?: string | null;
 }
 
 export type AuthSubmitResult =
@@ -203,7 +204,9 @@ export async function processAuthSubmit(params: AuthSubmitParams): Promise<AuthS
   const result =
     mode === "login"
       ? await client.signInWithPassword({ email, password })
-      : await client.signUp({ email, password });
+      : await client.signUp(params.referralInvite
+        ? { email, password, options: { data: { meuplantao_referral: params.referralInvite } } }
+        : { email, password });
 
   if (result.error) {
     if (mode === "login") {

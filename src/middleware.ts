@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isMachineToMachineRoute, isPublicContentRoute, isPublicSeoRoute, updateSession } from "@/lib/auth/session";
+import { isReferralProgramEnabled, referralCode } from "@/lib/referrals/config";
 import { getHstsValue, HSTS_HEADER, shouldSendHsts } from "@/lib/security/hsts";
 import { isTwaLaunch, TWA_HOME_PATH, TWA_QUERY_PARAM, TWA_QUERY_VALUE } from "@/lib/twa";
 
@@ -41,6 +42,11 @@ export async function middleware(request: NextRequest) {
     twaHomeUrl.pathname = TWA_HOME_PATH;
     twaHomeUrl.search = `?${TWA_QUERY_PARAM}=${TWA_QUERY_VALUE}`;
     response = NextResponse.redirect(twaHomeUrl);
+  } else if (request.nextUrl.pathname === "/" && isReferralProgramEnabled() && referralCode(request.nextUrl.searchParams.get("ref"))) {
+    const capture = request.nextUrl.clone();
+    capture.pathname = "/convite";
+    response = NextResponse.redirect(capture);
+    response.headers.set("Cache-Control", "private, no-store");
   } else {
     response =
       isMachineToMachineRoute(request.nextUrl.pathname) ||

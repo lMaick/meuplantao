@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { captureFinancialRpcError } from "@/lib/observability";
+import { isReferralProgramEnabled } from "../referrals/feature.mjs";
 import { getSupabaseRpcTimeout, withSupabaseRpcTimeout } from "@/lib/mercadopago/http";
 export function isProductionEnvironment(): boolean {
   return process.env.VERCEL_ENV?.trim() === "production" || process.env.NODE_ENV?.trim() === "production";
@@ -186,6 +187,7 @@ export interface MercadoPagoPaymentPayload {
   id?: string | number;
   status?: string;
   currency_id?: string | null;
+  payer?: { id?: string | number | null } | null;
   transaction_amount?: number | null;
   external_reference?: string | null;
   items?: Array<{ id?: string; unit_price?: number; quantity?: number; currency_id?: string }>;
@@ -746,6 +748,7 @@ export interface ProcessPaymentParams {
    * A RPC 20260929400000 rejeita p_checkout_id nulo com 22023.
    */
   checkoutId: string;
+  payerAccountId?: string | number | null;
 }
 
 /**
@@ -861,15 +864,25 @@ export async function processMercadoPagoPayment(
   // MAI-144 ciclo 5: deadline explícito na RPC financeira crítica.
   // Timeout NÃO concede Pro (rejeita antes de qualquer concessão) e o retry é
   // seguro pela idempotência da RPC (claim único por payment_id).
+  const referralsEnabled = isReferralProgramEnabled();
+  const rpcName = referralsEnabled
+    ? "process_mercadopago_payment_with_referral"
+    : "process_mercadopago_subscription_payment";
+  if (referralsEnabled) {
+    const payer = params.payerAccountId;
+    rpcParams.p_payer_account_id = typeof payer === "number" && !Number.isSafeInteger(payer)
+      ? null
+      : String(payer ?? "").trim() || null;
+  }
   const { data, error } = await withSupabaseRpcTimeout(
-    admin.rpc("process_mercadopago_subscription_payment", rpcParams),
-    "process_mercadopago_subscription_payment",
+    admin.rpc(rpcName, rpcParams),
+    rpcName,
     getSupabaseRpcTimeout("financial"),
   );
 
   if (error) {
     captureFinancialRpcError(error, {
-      rpcName: "process_mercadopago_subscription_payment",
+      rpcName,
       paymentId,
       userId,
       extra: { months, validityDays, amount, status },
